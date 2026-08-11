@@ -284,6 +284,252 @@ and CT6**, between the CTs and the motor terminals.
   findings that look identical from the LED alone.
 </Callout>
 
+## Bench walkthrough
+
+The manual tells you *what* to connect. This section is the part it assumes you already
+know — what each module is, how the circuits relate to one another, and why each step comes
+in the order it does. Written for a first session.
+
+### The modules
+
+The bench is a **Festo / LabVolt Electric Power Technology** system in two cabinets: the
+main bench, and a separate **Protective Relaying Control Station** rack holding the relays.
+
+<Compare
+  headings={['Module', 'LabVolt series', 'Its job in this experiment']}
+  rows={[
+    { option: 'Power Supply', when: '8821-2A', cost: '3-phase 240/415 V (fixed and variable), 24 V AC, and DC', recommended: true },
+    { option: 'Four-Quadrant Dynamometer', when: '8960-2A', cost: 'Applies the mechanical load and displays torque' },
+    { option: 'Four-Pole Squirrel-Cage Motor', when: '8221-0A', cost: 'The machine being protected' },
+    { option: 'Transmission Grid "A"', when: '3786-1A', cost: 'Contactors CR1 and CR2, switches S1 and S2' },
+    { option: 'Current Transformers', when: '3779-6A', cost: 'CT4, CT5, CT6 — the 2.5 : 5 A set on the lower row' },
+    { option: 'AC Ammeter', when: '8425-0A', cost: 'I₁, I₂, I₃ — ranges 0.25 / 1.5 / 5 A' },
+    { option: 'AC Voltmeter', when: '8426-0A', cost: 'E₁ — ranges 250 / 500 V' },
+    { option: 'Universal Fault Module', when: '3789-1A', cost: 'Applies the LL and LLG faults' },
+    { option: 'Interconnection Module', when: '3787-10', cost: 'Routes signals between the two cabinets — see below' },
+    { option: 'Three-Phase Over Current Relay', when: '3811-1A', cost: 'The relay itself, in the relay rack' },
+    { option: 'Control Relays 1', when: '—', cost: 'CR1–CR6 latching relays, each with a Reset button' },
+  ]}
+/>
+
+<Callout type="engineering">
+  **The single thing that confuses everyone on their first session: A1, A2, B1, B4 are not
+  devices. They are terminals on the Interconnection Module.**
+
+  The main bench and the relay rack are two separate cabinets joined by the thick grey
+  cables you can see in the photographs. The Interconnection Module (3787-10) on the bench
+  has three banks — **A**, **B** and **C**, numbered 1 to 12 — and the relay rack has an
+  identical Interconnection Panel with matching banks.
+
+  Plug a lead into **A1** on the bench and it comes out at **A1** in the relay rack. That is
+  all those terminals do.
+
+  So when Fig. 2 shows the CT secondaries going to "A1, A2, A3, A4", it means: run them into
+  bank A of the Interconnection Module. And when Fig. 3 shows the relay inputs coming from
+  "A1, A2, A3, A4", it means: pick them up from bank A in the relay rack.
+
+  Once you see that, both figures stop being mysterious. They are two halves of one circuit,
+  joined through the interconnection banks.
+</Callout>
+
+### Five separate circuits
+
+The other conceptual step is realising this is not one circuit but five, each doing a
+different job at a different voltage. Trace them one at a time.
+
+<Steps title="How the signal flows">
+  <Step n={1} title="Power circuit — 415 V three-phase, carries the energy" expect="the motor to turn">
+    Power Supply → **Transmission Grid A** (through the CR1 contacts) → **CT4, CT5, CT6
+    primaries** → **ammeters I₁, I₂, I₃** → **Fault Points 1 and 2** → **motor terminals**.
+
+    The motor is belt-coupled to the dynamometer. This is the only circuit that carries real
+    power.
+  </Step>
+
+  <Step n={2} title="Measurement circuit — CT secondaries, carries information" expect="a small current proportional to the line current">
+    **CT secondaries (X1, X2)** → bank A of the Interconnection Module (A1, A2, A3 for the
+    three phases, A4 as the common return) → **the three current inputs of the overcurrent
+    relay**.
+
+    The three CT secondaries share a common return at A4 — a star connection. This circuit
+    carries no useful power; it exists only to tell the relay what the line current is.
+  </Step>
+
+  <Step n={3} title="Relay auxiliary supply — powers the relay's own electronics">
+    Single-phase supply → **A11, A12** → the relay's **L** and **N** terminals.
+
+    Worth separating in your mind from circuit 2: the relay *measures* through its current
+    inputs and *lives* on this supply. A relay with no auxiliary supply measures nothing,
+    however much current flows through its inputs.
+  </Step>
+
+  <Step n={4} title="Trip circuit — DC, carries the decision" expect="the motor to be disconnected">
+    **DC Power Supply** → the relay's **output contact** (brought out at B4/B5) → **CR1 coil**
+    in Control Relays 1 → **CR1 contacts back in Transmission Grid A** open the three-phase
+    supply.
+
+    CR1 **latches** through its own CR1-C contact, so it stays operated after the fault has
+    gone. The round **Reset** button on the Control Relays 1 panel releases it.
+  </Step>
+
+  <Step n={5} title="Fault circuit — applies the short deliberately">
+    **Universal Fault Module** (supplied at its L and N) → the **line-to-line** and
+    **line-to-earth** fault branches → **Fault Points 1 and 2** in the power circuit.
+  </Step>
+</Steps>
+
+<Callout type="tip" title="The faults are applied through resistors, not as dead shorts">
+  Look at the bottom of the Universal Fault Module panel. The line-to-line and line-to-earth
+  fault branches each go through a **power resistor of a few hundred ohms** — read the
+  printed value on your module and record it.
+
+  That is a deliberate design choice: it limits the fault current to something the bench
+  equipment can survive and you can safely stand next to.
+
+  It also explains what you measured on 5 August. A resistive fault draws a moderate current
+  and produces only a small voltage dip, which is exactly what a 14.5× current rise with a
+  5.3% dip describes. A bolted short would have looked very different.
+</Callout>
+
+### Wiring, in order
+
+Work in this sequence. The reason for the order is that each stage can be checked before
+the next one makes it harder to reach.
+
+<Steps title="Build it in stages">
+  <Step n={1} title="Mechanical first, with everything dead" hazard="Nothing energised at this stage. Fit the belt guard before any supply is connected.">
+    Couple the motor to the dynamometer with the **timing belt**. Check it is properly seated
+    and that nothing can catch in it.
+  </Step>
+
+  <Step n={2} title="Dynamometer auxiliary supply" expect="the dynamometer display to come alive">
+    Connect the dynamometer's **LOW POWER INPUT** to the **24 V AC** output of the Power
+    Supply and switch it on. This runs the dynamometer's electronics and display — it is not
+    the motor supply.
+
+    Set it now, while you can reach it: MODE = **DYNamometer**, LOAD CONTROL MODE =
+    **MANual**, MANUAL LOAD CONTROL = **MINimum**, DISPLAY = **TORQUE**.
+  </Step>
+
+  <Step n={3} title="Power circuit, one phase at a time" hazard="Supply switched off and the variable output at zero throughout.">
+    Follow Fig. 2 terminal by terminal. Build the whole of phase 1 first — supply → TGA →
+    CT4 primary → ammeter I₁ → fault point → motor — then phase 2, then phase 3.
+
+    Doing one complete phase at a time is much easier to check than doing all three in
+    parallel, because you can trace a single loop with your finger.
+  </Step>
+
+  <Step n={4} title="Check the motor connection" hazard="Applying 415 V to a motor connected for the lower voltage will damage it." expect="a connection that matches the supply voltage you intend to use">
+    The motor has **six terminals** (1–6), so it can be connected in star or delta, and the
+    two give different voltage ratings.
+
+    **Read the nameplate under the motor window and confirm with your demonstrator which
+    connection to use for your supply voltage.** Do not assume. Record the nameplate while
+    you are there — the full-load current is the number every relay setting depends on.
+  </Step>
+
+  <Step n={5} title="CT secondaries into the relay" hazard="Do not leave a CT secondary open-circuited once current is flowing." expect="a complete path from each CT secondary to a relay input">
+    CT4, CT5 and CT6 **secondaries** (X1, X2) → bank A → the relay's three current inputs,
+    with the common return at A4.
+
+    Use the **lower row** of the Current Transformers module — CT4, CT5, CT6 are the 2.5 : 5 A
+    set. The upper row (CT1–CT3) is a different ratio.
+  </Step>
+
+  <Step n={6} title="Relay auxiliary supply" expect="the relay powering up and its indicators lighting">
+    A11, A12 → the relay's L and N. The relay should show signs of life before you go any
+    further; if it does not, nothing downstream will work.
+  </Step>
+
+  <Step n={7} title="Trip circuit" expect="a complete DC path from the supply, through the relay output, to the CR1 coil">
+    DC Power Supply → B3 (+) and B2 (−). Relay output → B4, B5. Then follow Fig. 3 for the
+    CR1 coil, the CR1-C seal-in and the Reset.
+
+    **Trace this path with a finger before energising.** If you cannot say out loud what
+    closes to make the motor disconnect, you will not be able to diagnose it later.
+  </Step>
+
+  <Step n={8} title="Fault module" expect="the UFM supplied and its fault outputs landing on Fault Points 1 and 2">
+    UFM L and N from the supply; fault outputs to Fault Points 1 and 2.
+  </Step>
+
+  <Step n={9} title="Have the whole thing checked" hazard="Do not energise anything until your demonstrator has looked at the circuit.">
+    Every time, including when you are confident.
+  </Step>
+</Steps>
+
+<Callout type="warning" title="Set the ammeter range before you start, not after">
+  The AC Ammeter has 0.25 A, 1.5 A and 5 A ranges. Start on **5 A**.
+
+  Your normal running current will be a fraction of an amp, so 5 A will read very low and
+  imprecisely — but the fault current is several amps, and a meter left on the 0.25 A range
+  when the fault arrives will be driven hard against its stop.
+
+  Take the normal readings on a lower range if you want precision, then **move back to 5 A
+  before initiating any fault**. Note the range you used against each reading.
+</Callout>
+
+### Why each setting is what it is
+
+<Compare
+  headings={['Setting', 'Value', 'Reason']}
+  rows={[
+    { option: 'UFM TD1 time delay', when: '1 s', cost: 'Delay between pressing INITIATE and the fault appearing — gives you time to be watching' },
+    { option: 'UFM SST1 / SST2', when: '3 s / 10 s', cost: 'Single-shot timer intervals controlling the fault sequence' },
+    { option: 'FAULT DURATION', when: '0.05–5 s', cost: 'The module removes the fault automatically. This is what makes a deliberate short circuit survivable', recommended: true },
+    { option: 'Dynamometer MODE', when: 'DYNamometer', cost: 'The machine absorbs power as a brake rather than driving the shaft' },
+    { option: 'LOAD CONTROL MODE', when: 'MANual', cost: 'You set the load by hand instead of running a stored program' },
+    { option: 'MANUAL LOAD CONTROL', when: 'MINimum', cost: 'The motor starts unloaded — lowest starting current, and the safest starting condition' },
+    { option: 'DISPLAY', when: 'TORQUE', cost: 'So you can set exactly 1 N·m in step 8' },
+    { option: 'TGA switch S1', when: 'O (open)', cost: 'Puts the grid in a known state before you begin' },
+    { option: 'CT4/5/6', when: 'O (open)', cost: 'Opens the SHORTING switch, putting the relay burden into circuit — see the note above' },
+    { option: 'Relay set-point', when: '450% of I_FL', cost: 'Above starting current, below fault current, referred through the CT ratio' },
+  ]}
+/>
+
+### Running it, and what to watch
+
+<Callout type="warning" title="Decide who does what before you energise">
+  Two people, two jobs. One operates the switches and the INITIATE FAULT button; the other
+  watches the meters and the tripping LED and writes down what they see.
+
+  A fault lasts a few seconds at most. You cannot press the button, read three ammeters, read
+  a voltmeter and watch an LED at the same time — and the LED is the reading that was missed
+  last session. Agree in advance who is watching it.
+</Callout>
+
+<Callout type="tip" title="Read the LED first, then the meters">
+  The LED state is binary and instantaneous, and it is the actual result of the experiment.
+  The currents are on analogue meters that need a moment to settle and can be read from
+  memory of where the needle went.
+
+  So: eyes on the LED as the fault is applied, then the meters. If you have a phone, a short
+  video of the meter panel during the fault means you can read the peak afterwards rather
+  than trying to catch it live.
+</Callout>
+
+<Callout type="engineering">
+  **How to work out what CR2 actually does — from your own measurements.**
+
+  Steps 9 and 10 apply the same fault with CR2 open and then closed. What differs between
+  the two readings tells you where CR2 sits in the circuit, and this is a genuinely clean
+  diagnostic:
+
+  - If the **fault currents differ** between the two states, CR2 is in the **power circuit** —
+    it changes the impedance between the source and the fault, so the fault level changes.
+  - If the **currents are the same but the LED differs**, CR2 is in the **trip circuit** —
+    the relay sees the same fault either way, but the trip path is complete in only one of
+    the two states.
+
+  That is why the sheet has you run each fault twice, and it is why both the currents *and*
+  the LED must be recorded for all four fault tests. With one of the two missing, the
+  comparison cannot be made.
+
+  I have not seen the internal schematic of the Transmission Grid A module, so I am not going
+  to tell you which of these it is. Your measurements will, and confirming it with your
+  demonstrator afterwards is a good question to ask.
+</Callout>
+
 ## Procedure
 
 <Steps title="Setup">
