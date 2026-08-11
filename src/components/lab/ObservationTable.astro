@@ -1,14 +1,21 @@
 ---
 /**
- * An empty observation table — columns, units, and nothing else.
+ * An observation table — empty by default, or holding real measurements.
  *
  * This is the most important component in the Academy, and the reason is
- * editorial rather than technical. These pages are written BEFORE the
- * experiments are performed, so any number sitting in a results table would be
- * invented. The table therefore ships empty, on purpose, and says so.
+ * editorial rather than technical. Pages are written BEFORE the experiments
+ * are performed, so any number in a results table would be invented. The table
+ * therefore ships empty on purpose, and says so.
  *
- * `rows` sets how many blank lines to draw. Print styling is real here — the
- * expected use is to print the page and fill it in by hand at the bench.
+ * Once an experiment has actually been run, `data` carries the readings and
+ * `measured` carries the date they were taken. The two go together: a table
+ * with data MUST declare when it was measured, so a filled table can never be
+ * mistaken for a prediction. A `null` cell renders as "not recorded" rather
+ * than as a blank, because a gap in a record is information too.
+ *
+ * `rows` sets how many blank lines to draw when there is no data. Print
+ * styling is real — the expected use is to print the page and fill it in by
+ * hand at the bench.
  */
 interface Props {
   title?: string;
@@ -18,11 +25,26 @@ interface Props {
   /** Fixed values for the first column, e.g. a load setting being swept. */
   index?: { label: string; values: string[] };
   caption?: string;
+  /**
+   * Measured values, one array per row, aligned with `columns`.
+   * `null` means the reading was not taken — rendered explicitly.
+   */
+  data?: (string | number | null)[][];
+  /** When these readings were taken. Required whenever `data` is given. */
+  measured?: string;
 }
 
-const { title, columns, rows = 8, index, caption } = Astro.props;
+const { title, columns, rows = 8, index, caption, data, measured } = Astro.props;
 
-const bodyRows = index ? index.values.length : rows;
+if (data && !measured) {
+  throw new Error(
+    `ObservationTable "${title ?? 'untitled'}" has data but no \`measured\` date. ` +
+      'Filled tables must declare when they were measured, so they cannot be ' +
+      'confused with predictions.',
+  );
+}
+
+const bodyRows = data ? data.length : index ? index.values.length : rows;
 ---
 
 <div class="not-prose my-8">
@@ -30,13 +52,28 @@ const bodyRows = index ? index.values.length : rows;
     <p class="text-xs font-semibold uppercase tracking-[0.14em] text-subtle">
       {title ?? 'Observation table'}
     </p>
-    <p class="text-[13px] text-subtle">Empty by design — your readings go here</p>
+    {
+      measured ? (
+        <p class="flex items-center gap-1.5 text-[13px] text-accent">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 12 5 5L20 7" />
+          </svg>
+          Measured {measured}
+        </p>
+      ) : (
+        <p class="text-[13px] text-subtle">Empty by design — your readings go here</p>
+      )
+    }
   </div>
 
-  {/* data-observation-table makes the "always empty" rule testable: a check
-      can assert that no body cell outside the index column has content. */}
+  {/* data-observation-table makes the integrity rule testable: a check asserts
+      that any table WITHOUT data-measured holds no values at all. */}
   <div class="overflow-x-auto rounded-card border border-line">
-    <table class="w-full border-collapse text-[14px]" data-observation-table>
+    <table
+      class="w-full border-collapse text-[14px]"
+      data-observation-table
+      data-measured={measured ?? undefined}
+    >
       <thead>
         <tr class="bg-bg-subtle">
           {
@@ -75,11 +112,25 @@ const bodyRows = index ? index.values.length : rows;
                   {index.values[r]}
                 </td>
               )}
-              {columns.map(() => (
-                <td class="border-t border-line px-3 py-2.5">
-                  <span class="block h-5" aria-hidden="true" />
-                </td>
-              ))}
+              {columns.map((_, c) => {
+                const value = data?.[r]?.[c];
+
+                // A gap in a record is information. Show it as such rather
+                // than as an empty cell that could be mistaken for a zero.
+                if (data && (value === null || value === undefined)) {
+                  return (
+                    <td class="border-t border-line px-3 py-2.5 text-[13px] italic text-subtle">
+                      not recorded
+                    </td>
+                  );
+                }
+
+                return (
+                  <td class="border-t border-line px-3 py-2.5 font-mono text-fg">
+                    {data ? value : <span class="block h-5" aria-hidden="true" />}
+                  </td>
+                );
+              })}
             </tr>
           ))
         }

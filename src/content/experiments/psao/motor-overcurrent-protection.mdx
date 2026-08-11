@@ -437,25 +437,127 @@ and CT6**, between the CTs and the motor terminals.
 
 ## Observations
 
-<ObservationTable
-  title="2.1 — Relay setting"
-  rows={3}
-  columns={[
-    { label: 'Quantity', unit: '' },
-    { label: 'Value', unit: 'A' },
-    { label: 'CT ratio', unit: '—' },
-    { label: 'Secondary equivalent', unit: 'A', derived: true },
-    { label: 'Notes', unit: '' },
-  ]}
-  caption="Motor full-load current, 450% of it, and the set-point actually dialled in. Primary and secondary side by side."
-/>
+Taken on 5 August 2026. Recorded exactly as written in the record book, including the
+readings that were not taken — a gap in a record is information, and papering over it would
+make the analysis below dishonest.
 
 <ObservationTable
-  title="2.2 — Currents and tripping indicator"
+  title="2.1 — As recorded at the bench"
+  measured="5 August 2026"
+  index={{ label: 'Case', values: ['CR2 open', 'CR2 close'] }}
+  columns={[
+    { label: 'V₁ normal', unit: 'V' },
+    { label: 'V₂ normal', unit: 'V' },
+    { label: 'V₃ normal', unit: 'V' },
+    { label: 'I₁ normal', unit: 'A' },
+    { label: 'I₂ normal', unit: 'A' },
+    { label: 'I₃ normal', unit: 'A' },
+    { label: 'V₁ fault', unit: 'V' },
+    { label: 'I₁ fault', unit: 'A' },
+    { label: 'LED', unit: '—' },
+  ]}
+  data={[
+    [null, null, null, null, null, null, 360, 2.9, null],
+    [380, null, null, 0.2, 0.2, 0.2, null, null, null],
+  ]}
+  caption="V₂/V₃ and I₂/I₃ during fault were not recorded, and the fault type (LL or LLG) was not noted against either row."
+/>
+
+<Callout type="warning" title="What this record can and cannot support">
+  Four readings were taken and they are internally consistent, so the bench was working and
+  the metering was set up correctly. But the record cannot answer the experiment's own
+  question, and it is worth being precise about why.
+
+  **The tripping indicator was not recorded.** The aim is to *study the overcurrent
+  protection scheme*, so whether the relay operated **is** the result. Without it the
+  central observation is missing.
+
+  **The fault type was not noted.** The sheet asks for LL and LLG separately, under two CR2
+  states — four fault tests. There is one fault measurement here, unlabelled.
+
+  **The two rows do not overlap.** CR2 open has only fault data; CR2 close has only normal
+  data. So the CR2 comparison — the reason each fault is run twice — cannot be made.
+
+  **Starting current was not captured.** The sheet's own table asks for "starting, steady",
+  and step 8 asks whether the protection is stable through a start. That needs the starting
+  figure.
+
+  **Only phase 1 was recorded during the fault.** The asymmetry between I₁, I₂ and I₃ is
+  what distinguishes an LL fault from an LLG or three-phase fault. With one phase, the fault
+  type cannot be confirmed from the data.
+
+  None of this is unusual for a first session. It is a normal and useful lesson about what
+  to write down, and the fix is a pre-drawn table taken to the bench.
+</Callout>
+
+### What the four readings do show
+
+<Compare
+  headings={['Quantity', 'Value', 'What it tells you']}
+  rows={[
+    { option: 'Normal line current', when: '0.2 A, equal in all three phases', cost: 'Balanced supply and correctly connected metering — the bench was healthy', recommended: false },
+    { option: 'Fault current', when: '2.9 A', cost: '14.5 × the normal running current' },
+    { option: 'Normal voltage', when: '380 V', cost: 'Consistent with a nominal 400/415 V supply running slightly low' },
+    { option: 'Voltage during fault', when: '360 V', cost: 'A dip of only 5.3%' },
+  ]}
+/>
+
+<Callout type="engineering">
+  **The small voltage dip is the most interesting number here**, and it is worth putting in
+  your discussion.
+
+  The current rose by a factor of 14.5 while the voltage fell by only 5.3%. That combination
+  says the fault current is limited principally by **impedance between the source and the
+  fault point** — the transmission grid module and the line — rather than by weakness in the
+  supply.
+
+  A bolted fault close to a weak source behaves the other way round: the voltage collapses
+  substantially because most of the circuit impedance is the source itself.
+
+  So the bench is behaving like a **stiff source feeding a fault through a real line
+  impedance**, which is the situation the experiment is meant to represent. That inference
+  comes from two numbers you did record, and it is a genuine result.
+</Callout>
+
+### The calculation that is still missing
+
+Whether the relay *should* have tripped depends on one number that was not written down: the
+motor's **nameplate full-load current**.
+
+$$
+I_{\text{set,primary}} = 4.5 \times I_{\text{FLC}}
+$$
+
+- If $I_{\text{FLC}} = 0.5$ A, the setting is **2.25 A** — and 2.9 A is above it, so the
+  relay should trip.
+- If $I_{\text{FLC}} = 0.7$ A, the setting is **3.15 A** — and 2.9 A is below it, so the
+  relay should **not** trip.
+
+The measured fault current sits close enough to a plausible setting that the answer genuinely
+turns on the nameplate. Get that figure — from the machine, from a labmate, or from the
+demonstrator — and this becomes a complete quantitative result rather than an open question.
+
+<Callout type="tip" title="Take a pre-drawn table to the bench next time">
+  The single change that fixes all of this. Draw the table before the session, with a row for
+  every condition the sheet lists and a column for every quantity — including the ones the
+  sheet does not ask for, like voltage and torque.
+
+  Then the empty cells are visible **while you are still standing at the bench**, when they
+  can still be filled. The tables on this page are designed to be printed for exactly that.
+
+  And the habit that costs nothing: before you dismantle the circuit, read down your table
+  and look for gaps. Five minutes there saves a session you cannot repeat.
+</Callout>
+
+### For the remaining sessions
+
+<ObservationTable
+  title="2.2 — The full table the sheet asks for"
   index={{
     label: 'Operating condition',
     values: [
-      'Normal',
+      'Normal — starting',
+      'Normal — steady at 1 N·m',
       'CR2 open — LLG',
       'CR2 open — LL',
       'CR2 close — LLG',
@@ -463,27 +565,30 @@ and CT6**, between the CTs and the motor terminals.
     ],
   }}
   columns={[
-    { label: 'I₁ start', unit: 'A' },
-    { label: 'I₂ start', unit: 'A' },
-    { label: 'I₃ start', unit: 'A' },
-    { label: 'I₁ steady', unit: 'A' },
-    { label: 'I₂ steady', unit: 'A' },
-    { label: 'I₃ steady', unit: 'A' },
+    { label: 'V₁', unit: 'V' },
+    { label: 'V₂', unit: 'V' },
+    { label: 'V₃', unit: 'V' },
+    { label: 'I₁', unit: 'A' },
+    { label: 'I₂', unit: 'A' },
+    { label: 'I₃', unit: 'A' },
+    { label: 'Torque', unit: 'N·m' },
     { label: 'LED', unit: '—' },
   ]}
-  caption="The table from the experiment sheet. Record all three phase currents — the asymmetry between them identifies the fault type."
+  caption="Six conditions, all three phases, and the LED on every row. Print this and fill it in at the bench."
 />
 
-<Callout type="tip" title="Record the torque and voltage too, even though the sheet does not ask">
-  The sheet's table has three columns. Add two of your own: the **dynamometer torque** and
-  the **supply voltage** at each condition.
-
-  Both cost nothing to write down and both explain anomalies later. If a steady current looks
-  high, the torque tells you whether the load drifted; if a fault current looks low, the
-  voltage tells you whether the supply sagged.
-
-  Blank columns in a record book cannot be filled in afterwards.
-</Callout>
+<ObservationTable
+  title="2.3 — Relay setting record"
+  rows={3}
+  columns={[
+    { label: 'Quantity', unit: '' },
+    { label: 'Primary', unit: 'A' },
+    { label: 'CT ratio', unit: '—' },
+    { label: 'Secondary', unit: 'A', derived: true },
+    { label: 'Notes', unit: '' },
+  ]}
+  caption="Motor full-load current, 450% of it, and the set-point actually dialled in. Primary and secondary side by side — this is the table that prevents the CT-ratio error."
+/>
 
 ## Calculations and conclusions
 
@@ -492,8 +597,10 @@ induction motor**. A conclusion that earns marks addresses these in order:
 
 1. **Was the scheme stable?** State the measured starting current, the steady current at
    1 N·m, and the setting — then say whether the relay held, and why those three numbers
-   made that outcome inevitable.
+   made that outcome inevitable. *(Starting current was not captured in the 5 August
+   session; this needs the missing reading.)*
 2. **Did it detect every fault?** LL and LLG, in both CR2 states. Four tests, four answers.
+   *(One unlabelled fault measurement is on record; the LED state was not noted.)*
 3. **How much margin was there?** Fault current divided by setting, for the *worst* case
    you measured. A scheme that trips is not the same as a scheme with adequate margin.
 4. **What does it not protect against?** Set at 450% of full load, it is blind to sustained
