@@ -1,0 +1,140 @@
+---
+/**
+ * Fortescue's symmetrical components: any three phasors are the sum of a
+ * positive-, a negative- and a zero-sequence set.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="sym-components"
+  title="Splitting three phasors into sequence components"
+  lead="Set any three phase voltages, balanced or not. The second plot splits them into three balanced sets: positive sequence (a-b-c order), negative sequence (a-c-b) and zero sequence (all in phase)."
+  note="Per unit. The operator a = 1∠120°. V₀ = (Va + Vb + Vc)/3, V₁ = (Va + a·Vb + a²·Vc)/3, V₂ = (Va + a²·Vb + a·Vc)/3."
+>
+  <Fragment slot="controls">
+    <Select
+      param="preset"
+      label="Start from"
+      value="balanced"
+      options={[
+        { value: 'balanced', label: 'Balanced, a-b-c' },
+        { value: 'sag', label: 'Phase a sagged to 0.5 pu' },
+        { value: 'open', label: 'Phase a open (0 pu)' },
+        { value: 'llfault', label: 'Phases b and c shorted together' },
+        { value: 'reverse', label: 'Balanced, reversed a-c-b' },
+        { value: 'custom', label: 'Custom' },
+      ]}
+    />
+    <Slider param="ma" label="|Va|" min={0} max={1.5} step={0.01} value={1} digits={2} unit="pu" />
+    <Slider param="aa" label="∠Va" min={-180} max={180} step={1} value={0} digits={0} unit="°" />
+    <Slider param="mb" label="|Vb|" min={0} max={1.5} step={0.01} value={1} digits={2} unit="pu" />
+    <Slider param="ab" label="∠Vb" min={-180} max={180} step={1} value={-120} digits={0} unit="°" />
+    <Slider param="mc" label="|Vc|" min={0} max={1.5} step={0.01} value={1} digits={2} unit="pu" />
+    <Slider param="ac" label="∠Vc" min={-180} max={180} step={1} value={120} digits={0} unit="°" />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="v1" label="Positive |V₁|" />
+    <Readout name="v2" label="Negative |V₂|" />
+    <Readout name="v0" label="Zero |V₀|" />
+    <Readout name="vuf" label="Unbalance |V₂|/|V₁|" />
+  </Fragment>
+  <div class="grid gap-6 sm:grid-cols-2">
+    <Plot role="abc" kind="plane" label="The three phase voltages as phasors" caption="The phase voltages." />
+    <Plot role="seq" kind="plane" label="The positive, negative and zero sequence sets" caption="The three sequence sets. Each is balanced; the labelled phasor of each set belongs to phase a." />
+  </div>
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setParam, part } from '../../lib/interactive/controls';
+  import { renderPlane, renderLegend, renderTable } from '../../lib/interactive/plot';
+  import { polar, rad, deg, abs, arg, mul, A_OP, type C } from '../../lib/interactive/complex';
+  import { sequence } from '../../lib/interactive/models';
+
+  const PRESETS: Record<string, [number, number, number, number, number, number]> = {
+    balanced: [1, 0, 1, -120, 1, 120],
+    sag: [0.5, 0, 1, -120, 1, 120],
+    open: [0, 0, 1, -120, 1, 120],
+    llfault: [1, 0, 0.5, 180, 0.5, 180],
+    reverse: [1, 0, 1, 120, 1, -120],
+  };
+  const KEYS = ['ma', 'aa', 'mb', 'ab', 'mc', 'ac'];
+  const pol = (z: C) => `${abs(z).toFixed(3)} ∠ ${abs(z) < 1e-9 ? '0' : deg(arg(z)).toFixed(1)}°`;
+
+  mountAll('[data-widget="sym-components"]', (root) => {
+    const preset = root.querySelector<HTMLSelectElement>('[data-param="preset"]')!;
+    preset.addEventListener('change', () => {
+      const v = PRESETS[preset.value];
+      if (v) KEYS.forEach((k, i) => setParam(root, k, v[i]));
+    });
+    KEYS.forEach((k) =>
+      root.querySelector(`[data-param="${k}"]`)?.addEventListener('input', () => {
+        preset.value = 'custom';
+      }),
+    );
+
+    bindControls(root, (p) => {
+      const va = polar(Number(p.ma), rad(Number(p.aa)));
+      const vb = polar(Number(p.mb), rad(Number(p.ab)));
+      const vc = polar(Number(p.mc), rad(Number(p.ac)));
+      const { v0, v1, v2 } = sequence(va, vb, vc);
+      const a = A_OP;
+      const a2 = mul(a, a);
+
+      setReadout(root, 'v1', `${abs(v1).toFixed(3)} pu`);
+      setReadout(root, 'v2', `${abs(v2).toFixed(3)} pu`);
+      setReadout(root, 'v0', `${abs(v0).toFixed(3)} pu`);
+      setReadout(root, 'vuf', abs(v1) > 1e-9 ? `${((abs(v2) / abs(v1)) * 100).toFixed(1)} %` : '—');
+
+      renderPlane(
+        part<SVGSVGElement>(root, 'abc'),
+        [
+          { ...va, slot: 1, label: 'Va' },
+          { ...vb, slot: 2, label: 'Vb' },
+          { ...vc, slot: 3, label: 'Vc' },
+        ],
+        { xLabel: 'Re', yLabel: 'Im', extent: 1.6 },
+      );
+      renderLegend(part(root, 'abc-legend'), [
+        { name: 'Phase a', slot: 1 },
+        { name: 'Phase b', slot: 2 },
+        { name: 'Phase c', slot: 3 },
+      ]);
+
+      // Phase a, b, c members of each set: positive (1, a², a), negative (1, a, a²), zero (1, 1, 1).
+      const set = (v: C, mb: C, mc: C) => [v, mul(mb, v), mul(mc, v)];
+      const pos = set(v1, a2, a);
+      const neg = set(v2, a, a2);
+      const zer = [v0, v0, v0];
+      renderPlane(
+        part<SVGSVGElement>(root, 'seq'),
+        [
+          ...pos.map((z, i) => ({ ...z, slot: 1 as const, label: i === 0 && abs(z) > 0.02 ? 'V₁' : undefined })),
+          ...neg.map((z, i) => ({ ...z, slot: 2 as const, label: i === 0 && abs(z) > 0.02 ? 'V₂' : undefined })),
+          ...zer.map((z, i) => ({ ...z, slot: 3 as const, label: i === 0 && abs(z) > 0.02 ? 'V₀' : undefined })),
+        ],
+        { xLabel: 'Re', yLabel: 'Im', extent: 1.6 },
+      );
+      renderLegend(part(root, 'seq-legend'), [
+        { name: 'Positive', slot: 1 },
+        { name: 'Negative', slot: 2 },
+        { name: 'Zero', slot: 3 },
+      ]);
+
+      renderTable(
+        part(root, 'table'),
+        ['Phasor', 'Phase a', 'Phase b', 'Phase c'],
+        [
+          ['Phase voltage', pol(va), pol(vb), pol(vc)],
+          ['Positive sequence', ...pos.map(pol)],
+          ['Negative sequence', ...neg.map(pol)],
+          ['Zero sequence', ...zer.map(pol)],
+        ],
+      );
+    });
+  });
+</script>

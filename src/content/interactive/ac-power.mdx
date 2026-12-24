@@ -1,0 +1,35 @@
+---
+title: Active, reactive and apparent power
+description: The power triangle and the instantaneous power p(t), side by side, so the difference between P, Q and S stops being three formulas and becomes one waveform.
+group: concept
+related:
+  - { label: 'Harmonics and THD', href: '/interactive/harmonics' }
+  - { label: 'Symmetrical components', href: '/interactive/symmetrical-components' }
+order: 1
+date: 2026-12-24
+tags: ['ac-power', 'power-factor', 'phasors']
+---
+
+With $v = \sqrt2\,V\cos\omega t$ and a current lagging by $\varphi$,
+$i = \sqrt2\,I\cos(\omega t - \varphi)$, the instantaneous power is
+
+$$
+p(t) = VI\cos\varphi\,\bigl(1 + \cos 2\omega t\bigr) + VI\sin\varphi\,\sin 2\omega t .
+$$
+
+The first term is power that actually flows into the load: it never goes negative, and its
+average is $P = VI\cos\varphi$. The second swings in and out at twice the supply frequency
+and averages to zero; its peak is $Q = VI\sin\varphi$. Reactive power is not "lost" power. It
+is energy borrowed and returned every half cycle, which still has to travel through every
+wire and transformer on the way.
+
+<AcPower />
+
+## What to try
+
+- **Set φ to 0.** The second term vanishes, $p(t)$ never goes below zero, and $S = P$.
+- **Set φ to 90°.** Now $P = 0$ but the current is unchanged. The source and the load swap the
+  same energy back and forth, and the wires carry the full current for none of the work.
+  That is why utilities charge large consumers for poor power factor.
+- **Make the current lead (negative φ).** $Q$ turns negative: the load now *supplies*
+  reactive power, which is what a capacitor bank does for the network.

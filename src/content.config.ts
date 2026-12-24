@@ -48,6 +48,8 @@ const notes = defineCollection({
     topic: topic,
     tags: z.array(z.string()).default([]),
     status: z.enum(['seedling', 'growing', 'evergreen']).default('seedling'),
+    /** Slugs of /interactive pages that let the reader explore this note. */
+    interactive: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
   }),
 });
@@ -67,6 +69,8 @@ const projects = defineCollection({
     featured: z.boolean().default(false),
     /** Lower sorts first on the index; ties fall back to date. */
     order: z.number().default(99),
+    /** Slugs of /interactive pages whose explorer is embedded at the end of the page. */
+    interactive: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
   }),
 });
@@ -431,7 +435,31 @@ const publications = defineCollection({
   }),
 });
 
+/**
+ * Interactive pages: one explorer each, with the explanation around it.
+ * `group` says where the page comes from — one of my labs, one of my
+ * projects, or a core concept — and the index groups by it.
+ */
+const interactive = defineCollection({
+  loader: glob({ base: './src/content/interactive', pattern: '**/*.{md,mdx}' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    group: z.enum(['lab', 'project', 'concept']),
+    /** Course codes this page belongs to, e.g. EE6P056. */
+    courses: z.array(z.string()).default([]),
+    /** Pages on this site the explorer builds on. */
+    related: z.array(z.object({ label: z.string(), href: z.string() })).default([]),
+    order: z.number().default(99),
+    date: z.coerce.date(),
+    updated: z.coerce.date().optional(),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false),
+  }),
+});
+
 export const collections = {
+  interactive,
   blog,
   notes,
   projects,

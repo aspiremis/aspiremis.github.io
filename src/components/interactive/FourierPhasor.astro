@@ -1,0 +1,169 @@
+---
+/**
+ * Sliding-window DFT phasor estimation, full-cycle against half-cycle, on the
+ * SW1 test signal (230 V rms, 50 Hz, 3rd/5th/7th harmonics at 30/20/10 %),
+ * with an event you choose: a sag or swell, a phase jump, a decaying DC offset.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="fourier-phasor"
+  title="How fast does a relay's phasor settle?"
+  lead="A numerical relay sees samples, not phasors. It estimates the fundamental from a sliding window, so after any change it needs a window's worth of new samples before the estimate is right again."
+  note="Signal: 230 V rms, 50 Hz, as in my software experiment 1, with the event at 50 ms. The estimates are computed in your browser. 'Settles' means the estimate enters and then stays within ±2 % of the new fundamental."
+>
+  <Fragment slot="controls">
+    <Slider param="post" label="Fundamental after the event" min={10} max={150} step={5} value={50} digits={0} unit="%" />
+    <Slider param="jump" label="Phase jump at the event" min={-90} max={90} step={5} value={0} digits={0} unit="°" />
+    <Slider param="dc" label="Decaying DC offset at the event" min={0} max={1} step={0.05} value={0} digits={2} unit="× peak" />
+    <Slider param="tau" label="DC time constant" min={5} max={100} step={5} value={40} digits={0} unit="ms" />
+    <Select
+      wide
+      param="harm"
+      label="Harmonics"
+      value="sw1"
+      options={[
+        { value: 'sw1', label: '3rd 30 %, 5th 20 %, 7th 10 % (as in SW1)' },
+        { value: 'none', label: 'None: a pure sine' },
+        { value: 'even', label: '2nd 20 % (an even harmonic)' },
+      ]}
+    />
+    <Select
+      param="N"
+      label="Samples per cycle"
+      value="20"
+      options={[
+        { value: '12', label: '12 (600 Hz)' },
+        { value: '20', label: '20 (1 kHz, as in SW1)' },
+        { value: '32', label: '32 (1.6 kHz)' },
+        { value: '64', label: '64 (3.2 kHz)' },
+      ]}
+    />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="fcSettle" label="Full-cycle settles after" />
+    <Readout name="hcSettle" label="Half-cycle settles after" />
+    <Readout name="fcPeak" label="Full-cycle worst error" />
+    <Readout name="hcSteady" label="Half-cycle worst error, last cycle" />
+  </Fragment>
+  <Plot role="wave" label="The sampled voltage waveform with the event at 50 milliseconds" caption="The waveform the relay samples." />
+  <Plot role="est" label="Estimated fundamental rms from the full-cycle and half-cycle windows, against the true value" caption="Estimated fundamental (rms). The half-cycle window reacts in half the time, but it only rejects odd harmonics, and a decaying DC offset leaks into both." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable, type Series } from '../../lib/interactive/plot';
+  import { fourierSample, dftEstimate, type FourierSignal } from '../../lib/interactive/models';
+
+  const HARM: Record<string, Array<[number, number]>> = {
+    sw1: [
+      [3, 0.3],
+      [5, 0.2],
+      [7, 0.1],
+    ],
+    none: [],
+    even: [[2, 0.2]],
+  };
+  const T_EVENT = 0.05;
+  const T_END = 0.12;
+  const ms = (t: number) => `${(t * 1000).toFixed(1)} ms`;
+
+  /** Time after the event when the estimate last leaves the ±2 % band, if it ever settles. */
+  function settle(t: number[], est: number[], truth: number) {
+    let last = -1;
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] < T_EVENT || !Number.isFinite(est[i])) continue;
+      if (Math.abs(est[i] - truth) > 0.02 * truth) last = i;
+    }
+    if (last === t.length - 1) return 'not within 70 ms';
+    return last < 0 ? 'immediately' : ms(t[last + 1] - T_EVENT);
+  }
+
+  mountAll('[data-widget="fourier-phasor"]', (root) => {
+    bindControls(root, (p) => {
+      const N = Number(p.N);
+      const sig: FourierSignal = {
+        f: 50,
+        vrmsPre: 230,
+        vrmsPost: (230 * Number(p.post)) / 100,
+        jump: (Number(p.jump) * Math.PI) / 180,
+        tEvent: T_EVENT,
+        harmonics: HARM[String(p.harm)],
+        dc: Number(p.dc),
+        tau: Number(p.tau) / 1000,
+      };
+      const fs = 50 * N;
+      const n = Math.round(T_END * fs) + 1;
+      const t = Array.from({ length: n }, (_, i) => i / fs);
+      const x = t.map((ti) => fourierSample(sig, ti));
+      const fc = dftEstimate(x, N, N);
+      const hc = dftEstimate(x, N, N / 2);
+      const truth = t.map((ti) => (ti < T_EVENT ? sig.vrmsPre : sig.vrmsPost));
+
+      // A finely sampled copy of the continuous signal, for drawing only.
+      const fine = Array.from({ length: 1201 }, (_, i) => (i * T_END) / 1200);
+      const wave: Series[] = [
+        { name: 'Voltage', slot: 1, points: fine.map((ti) => [ti, fourierSample(sig, ti)]) },
+        { name: 'Samples', slot: 2, scatter: true, points: t.map((ti, i) => [ti, x[i]]) },
+      ];
+      renderLegend(part(root, 'wave-legend'), wave);
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'wave'),
+        wave,
+        {
+          xLabel: 'Time (ms)',
+          yLabel: 'Voltage (V)',
+          xDomain: [0, T_END],
+          refLines: [{ axis: 'x', value: T_EVENT, label: 'event' }],
+          formatX: (v) => `${(v * 1000).toFixed(0)}`,
+          tickX: (v) => `${Math.round(v * 1000)}`,
+          formatY: (v) => `${v.toFixed(0)} V`,
+        },
+        part(root, 'wave-tip'),
+      );
+
+      const est: Series[] = [
+        { name: 'Full-cycle DFT', slot: 1, points: t.map((ti, i) => [ti, fc[i]]) },
+        { name: 'Half-cycle DFT', slot: 2, points: t.map((ti, i) => [ti, hc[i]]) },
+        { name: 'True fundamental', slot: 3, dashed: true, points: t.map((ti, i) => [ti, truth[i]]) },
+      ];
+      renderLegend(part(root, 'est-legend'), est);
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'est'),
+        est,
+        {
+          xLabel: 'Time (ms)',
+          yLabel: 'Fundamental, rms (V)',
+          xDomain: [0, T_END],
+          refLines: [{ axis: 'x', value: T_EVENT, label: 'event' }],
+          formatX: (v) => `${(v * 1000).toFixed(1)} ms`,
+          tickX: (v) => `${Math.round(v * 1000)}`,
+          formatY: (v) => `${v.toFixed(1)} V`,
+        },
+        part(root, 'est-tip'),
+      );
+
+      setReadout(root, 'fcSettle', settle(t, fc, sig.vrmsPost));
+      setReadout(root, 'hcSettle', settle(t, hc, sig.vrmsPost));
+      const after = t.map((ti, i) => (ti >= T_EVENT && Number.isFinite(fc[i]) ? Math.abs(fc[i] - truth[i]) : 0));
+      setReadout(root, 'fcPeak', `${Math.max(...after).toFixed(1)} V`);
+      const lastCycle = t.map((ti, i) => (ti >= T_END - 0.02 ? Math.abs(hc[i] - truth[i]) : 0));
+      setReadout(root, 'hcSteady', `${Math.max(...lastCycle).toFixed(2)} V`);
+
+      const step = Math.max(1, Math.round(N / 4));
+      renderTable(
+        part(root, 'table'),
+        ['Time (ms)', 'Sample (V)', 'Full-cycle (V rms)', 'Half-cycle (V rms)', 'True (V rms)'],
+        t
+          .map((ti, i) => ({ ti, i }))
+          .filter(({ ti, i }) => i % step === 0 && ti >= T_EVENT - 0.01 && ti <= T_EVENT + 0.03)
+          .map(({ ti, i }) => [(ti * 1000).toFixed(2), x[i].toFixed(1), Number.isFinite(fc[i]) ? fc[i].toFixed(2) : '—', Number.isFinite(hc[i]) ? hc[i].toFixed(2) : '—', truth[i].toFixed(2)]),
+      );
+    });
+  });
+</script>

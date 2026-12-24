@@ -5,6 +5,7 @@ import type { GetStaticPaths } from 'astro';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 import Badge from '../../components/Badge.astro';
 import { isPublished } from '../../lib/utils';
+import { EMBED } from '../../components/interactive/registry';
 
 interface Props {
   project: CollectionEntry<'projects'>;
@@ -21,6 +22,8 @@ export const getStaticPaths: GetStaticPaths = async () => {
 const { project } = Astro.props;
 const { Content, headings } = await render(project);
 const { title, summary, status, tech, github, demo, paper, date, tags } = project.data;
+// Explorers listed in frontmatter are embedded after the write-up.
+const explorers = project.data.interactive.filter((slug) => slug in EMBED).map((slug) => ({ slug, Widget: EMBED[slug] }));
 
 const statusLabel = { active: 'In progress', completed: 'Complete', planned: 'Planned' }[status];
 const statusTone = { active: 'active', completed: 'done', planned: 'planned' }[status] as
@@ -79,6 +82,27 @@ const links = [
   </Fragment>
 
   <Content />
+
+  {
+    explorers.length > 0 && (
+      <>
+        <h2 id="explore-it">Explore it</h2>
+        <p>
+          The model from this project, running in your browser. The{' '}
+          {explorers.map(({ slug }, i) => (
+            <>
+              {i > 0 && ' and '}
+              <a href={`/interactive/${slug}`}>full explorer page</a>
+            </>
+          ))}{' '}
+          explains what to try.
+        </p>
+        {explorers.map(({ Widget }) => (
+          <Widget />
+        ))}
+      </>
+    )
+  }
 
   <Fragment slot="footer">
     <div class="mx-auto mt-20 max-w-(--container-prose) border-t border-line pt-10">

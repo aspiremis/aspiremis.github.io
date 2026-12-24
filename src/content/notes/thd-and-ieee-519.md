@@ -8,6 +8,7 @@ updated: 2026-12-24
 topic: power-quality
 tags: ['harmonics', 'ieee-519', 'thd', 'power-quality', 'standards']
 status: growing
+interactive: ['harmonics']
 ---
 
 ## The two definitions

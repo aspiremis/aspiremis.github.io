@@ -1,0 +1,175 @@
+---
+/**
+ * Load flow on the 3-bus system from my EE6L061 assignments: Gauss-Seidel,
+ * Newton-Raphson and fast decoupled side by side, plus the bus-3 P–V curve
+ * traced by Newton-Raphson continuation until the Jacobian goes singular.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="load-flow"
+  title="Three load-flow methods on one 3-bus system"
+  lead="The system from my load-flow assignments. Change the load, the generator or the network strength and watch how many iterations each method needs, and where a solution stops existing."
+  note="System data: base 100 MVA; bus 1 slack at 1.02∠0°; bus 2 a PV bus; bus 3 a load whose Q is always 0.6 × P. Lines 0.02+j0.04, 0.02+j0.06 and two parallel 0.02+j0.04 pu. At the default settings the Newton-Raphson answer matches my assignment report: δ₂ = −0.4710°, |V₃| = 1.0043 pu, δ₃ = −0.9612°. Everything else is computed in your browser."
+>
+  <Fragment slot="controls">
+    <Slider param="load" label="Bus 3 load (× 100 MW + 60 MVAr)" min={0.1} max={16} step={0.05} value={1} digits={2} unit="×" />
+    <Slider param="zk" label="Line impedances (× the assignment's)" min={1} max={10} step={0.5} value={1} digits={1} unit="×" />
+    <Slider param="pg2" label="Bus 2 generation" min={0} max={150} step={5} value={50} digits={0} unit="MW" />
+    <Slider param="v2" label="Bus 2 voltage setpoint" min={0.95} max={1.06} step={0.005} value={1.02} digits={3} unit="pu" />
+    <Select
+      param="tol"
+      label="Stop when the largest mismatch is below"
+      value="1e-6"
+      options={[
+        { value: '1e-3', label: '10⁻³ pu (my scripts)' },
+        { value: '1e-6', label: '10⁻⁶ pu' },
+        { value: '1e-9', label: '10⁻⁹ pu' },
+      ]}
+    />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="nr" label="Newton-Raphson updates" />
+    <Readout name="fd" label="Fast decoupled updates" />
+    <Readout name="gs" label="Gauss-Seidel sweeps" />
+    <Readout name="state" label="Solution" status />
+    <Readout name="v3" label="|V₃| ∠ δ₃" />
+    <Readout name="d2" label="δ₂" />
+    <Readout name="p1" label="Slack P₁, Q₁" />
+    <Readout name="q2" label="Bus 2 Q₂" />
+  </Fragment>
+  <Plot role="conv" label="Largest power mismatch against iteration for each method, log scale" caption="Largest power mismatch before each update. Newton-Raphson roughly squares its error each step; the other two shrink it by a constant factor." />
+  <Plot role="pv" label="Bus 3 voltage against bus 3 load, traced by Newton-Raphson" caption="Bus 3 voltage as its load grows at constant power factor, each point warm-started from the last. The curve ends where Newton-Raphson stops converging: the Jacobian becomes singular at the nose." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable, formatNumber, type Series } from '../../lib/interactive/plot';
+  import { buildYbus, newtonRaphson, gaussSeidel, fastDecoupled, THREE_BUS, type Bus } from '../../lib/interactive/loadflow';
+
+  const deg = (r: number) => (r * 180) / Math.PI;
+  type Ybus = ReturnType<typeof buildYbus>;
+  const ybusCache = new Map<number, Ybus>();
+  /** Y-bus with every line impedance multiplied by k: a weaker network. */
+  function ybus(k: number): Ybus {
+    if (!ybusCache.has(k)) ybusCache.set(k, buildYbus(3, THREE_BUS.lines.map((l) => ({ ...l, r: l.r * k, x: l.x * k }))));
+    return ybusCache.get(k)!;
+  }
+
+  function system(load: number, pg2: number, v2: number): Bus[] {
+    const [b1, b2, b3] = THREE_BUS.buses;
+    return [{ ...b1 }, { ...b2, pg: pg2 / 100, v: v2 }, { ...b3, pd: b3.pd * load, qd: b3.qd * load }];
+  }
+
+  /** |V3| against bus-3 load by continuation, until NR fails. */
+  function trace(Y: Ybus, pg2: number, v2: number) {
+    const pts: Array<[number, number]> = [];
+    let start: { v: number[]; delta: number[] } | undefined;
+    let step = 0.05;
+    let s = 0.05;
+    while (s < 40 && step > 0.002) {
+      const r = newtonRaphson(system(s, pg2, v2), Y, { tol: 1e-8, maxIter: 25, start });
+      if (r.converged && r.v[2] > 0.3) {
+        pts.push([s * 100, r.v[2]]);
+        start = { v: r.v, delta: r.delta };
+        s += step;
+      } else {
+        s -= step;
+        step /= 2;
+        s += step;
+      }
+    }
+    return pts;
+  }
+
+  mountAll('[data-widget="load-flow"]', (root) => {
+    const conv = part<SVGSVGElement>(root, 'conv');
+    const pv = part<SVGSVGElement>(root, 'pv');
+    let traced = { key: '', pts: [] as Array<[number, number]> };
+
+    bindControls(root, (p) => {
+      const load = Number(p.load);
+      const pg2 = Number(p.pg2);
+      const v2 = Number(p.v2);
+      const tol = Number(p.tol);
+      const zk = Number(p.zk);
+      const Y = ybus(zk);
+      const buses = system(load, pg2, v2);
+      const nr = newtonRaphson(buses, Y, { tol, maxIter: 30 });
+      const fd = fastDecoupled(buses, Y, { tol, maxIter: 200 });
+      const gs = gaussSeidel(buses, Y, { tol, maxIter: 400 });
+
+      const count = (r: typeof nr) => (r.converged ? String(r.iterations) : `no (${r.iterations})`);
+      setReadout(root, 'nr', count(nr));
+      setReadout(root, 'fd', count(fd));
+      setReadout(root, 'gs', count(gs));
+      if (nr.converged) {
+        setStatus(root, 'state', 'good', 'Converged');
+        setReadout(root, 'v3', `${nr.v[2].toFixed(4)} ∠ ${deg(nr.delta[2]).toFixed(4)}°`);
+        setReadout(root, 'd2', `${deg(nr.delta[1]).toFixed(4)}°`);
+        setReadout(root, 'p1', `${(nr.p[0] * 100).toFixed(2)} MW, ${(nr.q[0] * 100).toFixed(2)} MVAr`);
+        setReadout(root, 'q2', `${(nr.q[1] * 100).toFixed(2)} MVAr`);
+      } else {
+        setStatus(root, 'state', 'bad', 'No solution found');
+        for (const k of ['v3', 'd2', 'p1', 'q2']) setReadout(root, k, '—');
+      }
+
+      const hist = (r: typeof nr, name: string, slot: 1 | 2 | 3): Series => ({
+        name,
+        slot,
+        points: r.history.map((h, i) => [i, Math.max(h, 1e-16)] as [number, number]),
+      });
+      const series = [hist(nr, 'Newton-Raphson', 1), hist(fd, 'Fast decoupled', 2), hist(gs, 'Gauss-Seidel', 3)];
+      renderLegend(part(root, 'conv-legend'), series);
+      renderLinePlot(
+        conv,
+        series,
+        {
+          xLabel: 'Iteration',
+          yLabel: 'Largest mismatch (pu)',
+          yScale: 'log',
+          xDomain: [0, Math.max(5, ...series.map((s) => s.points.length - 1))],
+          refLines: [{ axis: 'y', value: tol, label: `tolerance ${formatNumber(tol)}`, labelAt: 'middle' }],
+          formatX: (v) => `${Math.round(v)}`,
+          formatY: (v) => v.toExponential(1),
+        },
+        part(root, 'conv-tip'),
+      );
+
+      // The P–V trace depends only on bus 2 and the network; recompute when they change.
+      const key = `${pg2}|${v2}|${zk}`;
+      if (traced.key !== key) traced = { key, pts: trace(Y, pg2, v2) };
+      const nose = traced.pts[traced.pts.length - 1];
+      renderLinePlot(
+        pv,
+        [{ name: '|V₃| (Newton-Raphson)', slot: 1, points: traced.pts }],
+        {
+          xLabel: 'Bus 3 load P (MW), Q = 0.6 P',
+          yLabel: '|V₃| (pu)',
+          markers: [
+            ...(nr.converged ? [{ x: load * 100, y: nr.v[2], slot: 1 as const, label: 'operating point' }] : []),
+            ...(nose ? [{ x: nose[0], y: nose[1], slot: 2 as const, label: `last solution ${nose[0].toFixed(0)} MW` }] : []),
+          ],
+          formatX: (v) => `${formatNumber(v)} MW`,
+          formatY: (v) => v.toFixed(4),
+        },
+        part(root, 'pv-tip'),
+      );
+
+      renderTable(
+        part(root, 'table'),
+        ['Bus', 'Method', '|V| (pu)', 'δ (°)', 'P (MW)', 'Q (MVAr)'],
+        [nr, fd, gs].flatMap((r) =>
+          r.converged
+            ? r.v.map((v, i) => [String(i + 1), r.method, v.toFixed(4), deg(r.delta[i]).toFixed(4), (r.p[i] * 100).toFixed(2), (r.q[i] * 100).toFixed(2)])
+            : [['—', r.method, 'did not converge', '', '', '']],
+        ),
+      );
+    });
+  });
+</script>

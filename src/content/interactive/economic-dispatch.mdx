@@ -1,0 +1,45 @@
+---
+title: Economic dispatch
+description: The four generating units from my unit-commitment experiment, dispatched at equal incremental cost, with the cheapest set of units found for any demand from 1 to 48 MW.
+group: lab
+courses: ['EE6P056', 'EE6L061']
+related:
+  - { label: 'Lab: unit commitment and economic dispatch', href: '/lab/psao/unit-commitment-economic-dispatch' }
+order: 5
+date: 2026-12-24
+tags: ['economic-dispatch', 'unit-commitment', 'optimisation']
+---
+
+My [software experiment 5](/lab/psao/unit-commitment-economic-dispatch) gives four units with
+quadratic costs $f_i(P) = \alpha_i + \beta_i P + \gamma_i P^2$, all between 1 and 12 MW. With
+losses neglected, the cheapest way to share a demand $P_L$ among the units that are running is
+to load each one until its incremental cost equals a common $\lambda$:
+
+$$
+\frac{df_i}{dP_i} = \beta_i + 2\gamma_i P_i = \lambda,
+\qquad \sum_i P_i = P_L .
+$$
+
+A unit that would have to go outside its limits to meet $\lambda$ is held at the limit instead,
+and the others share the rest. Which units to run at all is the unit-commitment half of the
+problem. My scripts solved it by dynamic programming; here every one of the 15 combinations
+is tried instead, which finds the same optimum for four units.
+
+<EconomicDispatch />
+
+## What to try
+
+- **Set the demand to the sheet's three cases: 10, 15 and 40 MW.** The cheapest sets are
+  units 1+2, then 1+2+3, then all four, with $\lambda$ = 29.673, 31.752 and 48.667 Rs./MWh
+  and total costs of 268.84, 422.69 and 1406.64 Rs. These come from this explorer, not from
+  my own run, whose output was not saved. Re-running my scripts and comparing against these
+  is still to do.
+- **Look at 15 MW closely.** Unit 3 runs, but only at its 1 MW minimum. Its incremental cost
+  there, 32 Rs./MWh, sits above $\lambda$ = 31.75: a unit held at $P_{\min}$ ends above the
+  $\lambda$ line. Running it is still cheaper than leaving units 1 and 2 to carry all 15 MW.
+- **Sweep the demand from 1 to 48 MW.** The cheapest set grows in order: unit 1 alone up to
+  5 MW, units 1+2 from 5.5 MW, 1+2+3 from 13.5 MW, and all four from 18.5 MW. At 40 MW units
+  1 and 2 are pinned at 12 MW, and $\lambda$ is set by units 3 and 4.
+- **Switch to priority order.** For these units it never costs more than trying every
+  combination. The units are listed cheapest first, so the best set is always units 1 to
+  $n$. That is why my newest script, which only commits in priority order, loses nothing here.

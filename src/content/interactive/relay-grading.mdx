@@ -1,0 +1,45 @@
+---
+title: Grading overcurrent relays
+description: IEC inverse-time curves on log–log axes, and the margin between a relay and its backup across the whole fault range, the problem behind every overcurrent protection scheme.
+group: lab
+courses: ['EE6P056', 'EE6L004']
+related:
+  - { label: 'Lab: motor overcurrent protection', href: '/lab/psao/motor-overcurrent-protection' }
+  - { label: 'Lab: numerical voltage and frequency relays', href: '/lab/psao/numerical-voltage-frequency-relays' }
+order: 2
+date: 2026-12-24
+tags: ['protection', 'overcurrent', 'idmt', 'relay-coordination']
+---
+
+Two of my PSAO experiments were about relays. In [Experiment 2](/lab/psao/motor-overcurrent-protection)
+an instantaneous element protected a motor. In [Experiment 4](/lab/psao/numerical-voltage-frequency-relays)
+I timed inverse-time (IDMT) voltage and frequency elements against their curves. This explorer
+takes the next step, which is where Power System Protection (EE6L004) starts in Semester 2:
+two inverse-time relays in series, and the question of whether they trip in the right order.
+
+The IEC 60255-151 inverse-time characteristic is
+
+$$
+t = \mathrm{TMS}\cdot\frac{k}{\left(I/I_s\right)^{\alpha} - 1},
+$$
+
+with $(k, \alpha)$ = (0.14, 0.02) for standard inverse, (13.5, 1) for very inverse,
+(80, 2) for extremely inverse and (120, 1) for long-time inverse. $I_s$ is the pickup current.
+
+<RelayGrading />
+
+## What to try
+
+- **Leave the defaults.** At 2 kA relay A trips in 0.227 s and relay B in 0.790 s, a margin
+  of 0.563 s. But the margin is not constant: it narrows as the current rises, to 0.355 s at
+  8 kA. Grading has to be checked at the *largest* fault current both relays see, not at one
+  convenient point. The table under the plot reports the smallest margin up to 8 kA.
+- **Double relay A's TMS.** Every operating time doubles, because TMS is a pure multiplier.
+  That is the check in my Experiment 4, where doubling the TMS doubled the measured trip
+  times: 12.00 s to 24.01 s, and 4.70 s to 9.40 s.
+- **Make relay B extremely inverse.** At 500 A it now waits almost 2 s behind A, but at 2 kA
+  it trips *first*, by 0.09 s. An extremely inverse curve falls away so steeply that it
+  crosses the standard-inverse curve below it. Mixing curve shapes is the classic way to
+  lose selectivity at high currents.
+- **Make relay A very inverse instead.** The margin stays positive across the range (0.49 s
+  even at 8 kA), because the downstream relay now speeds up faster than its backup.

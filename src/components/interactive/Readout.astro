@@ -1,0 +1,15 @@
+---
+/** One computed value, filled in by the widget via `setReadout(root, name, …)`. */
+interface Props {
+  name: string;
+  label: string;
+  /** Render as a status chip (set with `setStatus`) instead of a number. */
+  status?: boolean;
+}
+const { name, label, status = false } = Astro.props;
+---
+
+<div class="viz-readout">
+  <dt>{label}</dt>
+  <dd>{status ? <span class="viz-status" data-status={name}>—</span> : <span data-readout={name}>—</span>}</dd>
+</div>

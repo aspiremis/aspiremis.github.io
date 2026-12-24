@@ -31,6 +31,7 @@ import Flashcard from '../../../components/lab/Flashcard.astro';
 import ResourceList from '../../../components/lab/ResourceList.astro';
 import Term from '../../../components/lab/Term.astro';
 import Bench from '../../../components/lab/Bench.astro';
+import { WIDGETS } from '../../../components/interactive/registry';
 
 import { getExperiments, getExperimentNeighbours, resolveInstruments } from '../../../lib/lab';
 import type { Experiment, LabCourse, Instrument } from '../../../lib/lab';
@@ -102,6 +103,7 @@ const components = {
   Flashcard,
   ResourceList,
   Term,
+  ...WIDGETS,
 };
 ---
 

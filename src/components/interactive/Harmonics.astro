@@ -1,0 +1,115 @@
+---
+/**
+ * Harmonic distortion: build a waveform from its harmonics, read off THD,
+ * rms and crest factor, and compare with the IEEE 519 voltage limits.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="harmonics"
+  title="Building a distorted wave, one harmonic at a time"
+  lead="Add harmonics to a 50 Hz fundamental and watch the shape, the THD and the peak. The phase slider changes the shape and the peak but not the THD: THD only counts how much of each harmonic there is."
+  note="Voltage limits are the IEEE 519-2014 values at the point of common coupling, as in my note on THD and TDD. Defaults are the harmonics of my software experiment 1 test signal (3rd 30 %, 5th 20 %, 7th 10 %)."
+>
+  <Fragment slot="controls">
+    <Slider param="h3" label="3rd harmonic" min={0} max={40} step={0.5} value={30} digits={1} unit="%" />
+    <Slider param="h5" label="5th harmonic" min={0} max={40} step={0.5} value={20} digits={1} unit="%" />
+    <Slider param="h7" label="7th harmonic" min={0} max={40} step={0.5} value={10} digits={1} unit="%" />
+    <Slider param="h11" label="11th harmonic" min={0} max={20} step={0.5} value={0} digits={1} unit="%" />
+    <Slider param="h13" label="13th harmonic" min={0} max={20} step={0.5} value={0} digits={1} unit="%" />
+    <Slider param="ph" label="Harmonic phase shift" min={0} max={180} step={5} value={0} digits={0} unit="°" />
+    <Select
+      param="level"
+      label="System voltage at the PCC"
+      value="lv"
+      options={[
+        { value: 'lv', label: '1 kV and below' },
+        { value: 'mv', label: '1 kV to 69 kV' },
+        { value: 'hv', label: '69 kV to 161 kV' },
+        { value: 'ehv', label: 'Above 161 kV' },
+      ]}
+    />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="thd" label="Voltage THD" />
+    <Readout name="rms" label="True rms / fundamental rms" />
+    <Readout name="crest" label="Crest factor (sine: 1.414)" />
+    <Readout name="ieee" label="IEEE 519 voltage limits" status />
+  </Fragment>
+  <Plot role="wave" label="One cycle of the distorted wave against its fundamental" caption="One cycle, in per unit of the fundamental's peak." />
+  <Plot role="spec" kind="bars" label="Harmonic spectrum as a percentage of the fundamental, with the individual-harmonic limit" caption="Harmonic spectrum. The dashed line is IEEE 519's limit for any single harmonic at this voltage level." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderBars, renderTable } from '../../lib/interactive/plot';
+
+  /** IEEE 519-2014 Table 1: individual harmonic and THD limits (% of fundamental). */
+  const LIMITS: Record<string, { ind: number; thd: number }> = {
+    lv: { ind: 5, thd: 8 },
+    mv: { ind: 3, thd: 5 },
+    hv: { ind: 1.5, thd: 2.5 },
+    ehv: { ind: 1, thd: 1.5 },
+  };
+  const ORDERS = [3, 5, 7, 11, 13];
+
+  mountAll('[data-widget="harmonics"]', (root) => {
+    bindControls(root, (p) => {
+      const mags = ORDERS.map((h) => Number(p[`h${h}`]) / 100);
+      const shift = (Number(p.ph) * Math.PI) / 180;
+      const lim = LIMITS[String(p.level)];
+      const wave = (t: number) => Math.sin(t) + ORDERS.reduce((s, h, i) => s + mags[i] * Math.sin(h * t + shift), 0);
+
+      const thd = Math.sqrt(mags.reduce((s, m) => s + m * m, 0)) * 100;
+      const rmsRatio = Math.sqrt(1 + mags.reduce((s, m) => s + m * m, 0));
+      const ts = Array.from({ length: 721 }, (_, i) => (i * 2 * Math.PI) / 720);
+      const peak = Math.max(...ts.map((t) => Math.abs(wave(t))));
+      const crest = peak / (rmsRatio / Math.SQRT2);
+
+      setReadout(root, 'thd', `${thd.toFixed(1)} %`);
+      setReadout(root, 'rms', rmsRatio.toFixed(4));
+      setReadout(root, 'crest', crest.toFixed(3));
+      const worst = Math.max(...mags) * 100;
+      if (thd <= lim.thd && worst <= lim.ind) setStatus(root, 'ieee', 'good', `Within (THD ≤ ${lim.thd} %, each ≤ ${lim.ind} %)`);
+      else setStatus(root, 'ieee', 'bad', thd > lim.thd ? `THD over ${lim.thd} %` : `A harmonic over ${lim.ind} %`);
+
+      const series = [
+        { name: 'Distorted wave', slot: 1 as const, points: ts.map((t) => [(t * 180) / Math.PI, wave(t)] as [number, number]) },
+        { name: 'Fundamental alone', slot: 2 as const, dashed: true, points: ts.map((t) => [(t * 180) / Math.PI, Math.sin(t)] as [number, number]) },
+      ];
+      renderLegend(part(root, 'wave-legend'), series);
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'wave'),
+        series,
+        {
+          xLabel: 'Phase of the fundamental (degrees)',
+          yLabel: 'Voltage (pu of fundamental peak)',
+          xDomain: [0, 360],
+          formatX: (v) => `${v.toFixed(0)}°`,
+          formatY: (v) => v.toFixed(3),
+        },
+        part(root, 'wave-tip'),
+      );
+      renderBars(
+        part<SVGSVGElement>(root, 'spec'),
+        ORDERS.map((h, i) => ({ label: h === 3 ? '3rd' : `${h}th`, value: mags[i] * 100 })),
+        { yLabel: '% of fundamental', format: (v) => `${v.toFixed(1)}`, limit: { value: lim.ind, label: `limit ${lim.ind} %` } },
+      );
+      renderTable(
+        part(root, 'table'),
+        ['Order', 'Frequency (Hz)', '% of fundamental', 'At 230 V fundamental (V)'],
+        [
+          ['1', '50', '100.0', '230.00'],
+          ...ORDERS.map((h, i) => [String(h), String(50 * h), (mags[i] * 100).toFixed(1), (mags[i] * 230).toFixed(2)]),
+          ['THD', '', thd.toFixed(2), ''],
+          ['True rms', '', '', (230 * rmsRatio).toFixed(2)],
+        ],
+      );
+    });
+  });
+</script>

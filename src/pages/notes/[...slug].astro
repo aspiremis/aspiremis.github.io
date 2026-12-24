@@ -32,6 +32,10 @@ const STATUS = {
 
 const maturity = STATUS[note.data.status];
 
+const explorers = note.data.interactive.length
+  ? (await getCollection('interactive', isPublished)).filter((p) => note.data.interactive.includes(p.id))
+  : [];
+
 // Same-topic notes, most recent first — the closest thing to a backlink graph
 // without maintaining one by hand.
 const siblings = all
@@ -60,6 +64,23 @@ const siblings = all
 
   <Fragment slot="footer">
     <div class="mx-auto mt-20 max-w-(--container-prose)">
+      {
+        explorers.length > 0 && (
+          <section class="mb-12 border-t border-line pt-10" aria-labelledby="explore-heading">
+            <h2 id="explore-heading" class="text-h3 font-semibold text-fg">Explore it interactively</h2>
+            <ul class="mt-5 grid gap-3 sm:grid-cols-2">
+              {explorers.map((p) => (
+                <li>
+                  <a href={`/interactive/${p.id}`} class="block rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+                    <p class="text-sm font-semibold text-fg">{p.data.title}</p>
+                    <p class="mt-1 text-xs leading-relaxed text-muted">{p.data.description}</p>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
       {
         siblings.length > 0 && (
           <section class="border-t border-line pt-10" aria-labelledby="siblings-heading">

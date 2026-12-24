@@ -1,0 +1,54 @@
+---
+title: Transient stability and the equal-area criterion
+description: One generator, one fault, one clearing time. The swing equation runs in time on one plot while the accelerating and decelerating areas fill in on the other.
+group: concept
+courses: ['EE6L021']
+related:
+  - { label: 'Semester 2 plan', href: '/journey' }
+order: 4
+date: 2026-12-24
+tags: ['transient-stability', 'swing-equation', 'equal-area-criterion']
+---
+
+This is the core of Power System Stability and Control (EE6L021), which I take in
+Semester 2. A generator connected to a large system through a network delivers
+$P_e = P_{\max}\sin\delta$, where $\delta$ is its rotor angle. In steady state that equals the
+turbine's mechanical power $P_m$. When a fault cuts $P_{\max}$, the difference accelerates the
+rotor according to the swing equation
+
+$$
+\frac{H}{\pi f}\,\frac{d^2\delta}{dt^2} = P_m - P_{\max}\sin\delta .
+$$
+
+The equal-area criterion answers the stability question without solving this in time. The
+energy gained while the fault is on, area $A_1$, must be given back by the post-fault network
+before the rotor passes $\delta_{\max} = 180^\circ - \sin^{-1}(P_m/P_{\max,3})$, beyond which
+$P_e$ falls below $P_m$ again:
+
+$$
+\begin{aligned}
+A_1 &= \int_{\delta_0}^{\delta_c}\left(P_m - P_{\max,2}\sin\delta\right)d\delta \\
+&\le A_2 = \int_{\delta_c}^{\delta_{\max}}\left(P_{\max,3}\sin\delta - P_m\right)d\delta .
+\end{aligned}
+$$
+
+<EqualArea />
+
+## What to try
+
+- **Leave the defaults.** Clearing at 0.20 s, the rotor swings to a peak of 72.3° and comes
+  back: $A_1$ = 0.144 against 0.590 available. The critical clearing time is 0.384 s.
+- **Drag the clearing time past 0.384 s.** $A_1$ grows until it exceeds what the post-fault
+  network can absorb, and the rotor angle runs away on the lower plot.
+- **Halve the inertia to 2.5 s.** The critical clearing time falls to 0.272 s. A lighter rotor
+  accelerates faster, so the protection has less time. This is one reason low-inertia,
+  converter-heavy grids worry operators.
+- **Make the fault bolted (Pmax during the fault = 0).** No power gets out during the fault at
+  all, and the critical clearing time drops to 0.225 s.
+- **Restore the post-fault network to 1.8 pu**, as if the faulted line came back immediately.
+  The decelerating area grows and the critical clearing time rises to 0.465 s.
+
+The time simulation and the area test are two independent calculations here: one integrates
+the swing equation numerically, the other only evaluates the areas. Over a sweep of clearing
+times in 2 ms steps, at five different settings, they agreed on stable versus unstable every
+time.

@@ -1,0 +1,82 @@
+---
+title: Load flow, three ways
+description: Gauss-Seidel, Newton-Raphson and fast decoupled load flow running side by side on the 3-bus system from my load-flow assignments, with the bus-3 P–V curve traced to its nose.
+group: project
+courses: ['EE6L061', 'EE6P056']
+related:
+  - { label: 'Project: load-flow solvers', href: '/projects/load-flow-solvers-matlab' }
+  - { label: 'Lab: Newton-Raphson load flow', href: '/lab/psao/newton-raphson-load-flow' }
+  - { label: 'Note: the NR Jacobian', href: '/notes/newton-raphson-jacobian' }
+order: 1
+date: 2026-12-24
+tags: ['load-flow', 'newton-raphson', 'gauss-seidel', 'fast-decoupled']
+---
+
+My load-flow assignments solved one 3-bus system four ways and compared the iteration
+counts in a table. A table hides the interesting part: *how* each method closes in on
+the answer. This explorer runs three of them live on the same system, so you can push
+the load up and watch the methods separate.
+
+All three solve the same two equations at every bus $i$:
+
+$$
+\begin{aligned}
+P_i &= \lvert V_i\rvert \sum_{k} \lvert V_k\rvert \left( G_{ik}\cos\delta_{ik} + B_{ik}\sin\delta_{ik} \right), \\
+Q_i &= \lvert V_i\rvert \sum_{k} \lvert V_k\rvert \left( G_{ik}\sin\delta_{ik} - B_{ik}\cos\delta_{ik} \right).
+\end{aligned}
+$$
+
+They differ only in how they update the unknowns: $\delta_2$, $\delta_3$ and $\lvert V_3\rvert$.
+
+- **Gauss-Seidel** updates one bus voltage at a time from the latest values of the others.
+  Each sweep is cheap, but the error shrinks by a roughly constant factor per sweep.
+- **Newton-Raphson** linearises all the equations together through the Jacobian and
+  solves for every correction at once. Near the answer the error is roughly squared at
+  each step.
+- **Fast decoupled** keeps Newton's structure but drops the weak $P$–$\lvert V\rvert$ and
+  $Q$–$\delta$ couplings and freezes what is left into two constant matrices, $B'$ and $B''$.
+  It needs more iterations than Newton-Raphson, but each one is far cheaper.
+
+<LoadFlow />
+
+## What to try
+
+- **Leave the defaults.** Newton-Raphson needs two updates to get below $10^{-6}$ pu: the
+  largest mismatch goes from about $5\times10^{-1}$ to $6\times10^{-3}$ to $6\times10^{-7}$.
+  The exponent roughly doubles each step, which is what quadratic convergence means.
+- **Raise the bus-3 load towards the nose.** This network is stiff, so the nose sits at
+  about 13.9× the assignment's load. Going from half the nose load to 95 % of it, fast
+  decoupled goes from about 7 to 28 iterations and Gauss-Seidel from about 34 to 78.
+  Newton-Raphson only goes from 4 to 6.
+- **Weaken the network.** Multiplying every line impedance by $k$ moves the nose down
+  by roughly the same factor: at 4× it is near 3.5× the load. This is the quickest way to
+  see the nose without absurd loads.
+- **Push past the nose.** On the lower plot, the curve ends at the largest load for which
+  Newton-Raphson still converges. Beyond it there is no solution, and all three methods
+  report failure. This is the same nose I measured on the transmission-line trainer in
+  [Experiment 1](/lab/psao/voltage-regulation-and-pv-curve).
+- **Lower the bus-2 voltage setpoint.** Bus 2 then supplies less reactive power to bus 3,
+  and the nose moves to a lower load: about 13.1× at 0.97 pu, against 13.9× at 1.02 pu.
+
+One caution: bus 2 has no reactive-power limit here, just as in my assignment data. A
+real generator would hit its limit and turn into a PQ bus long before the nose. That is
+the PV-to-PQ switching my project page lists as a next step.
+
+## How this was checked
+
+The solver behind this page runs the same three methods in TypeScript. At the default
+settings it reproduces the Newton-Raphson result printed in my assignment report:
+
+| Quantity | My MATLAB report | This page |
+|---|---|---|
+| $\delta_2$ | −0.4710° | −0.4710° |
+| $\lvert V_3\rvert \angle \delta_3$ | 1.0043 ∠ −0.9612° pu | 1.0043 ∠ −0.9612° pu |
+| $P_1$, $Q_1$ | 50.98 MW, 7.10 MVAr | 50.98 MW, 7.10 MVAr |
+| $Q_2$ | 55.13 MVAr | 55.13 MVAr |
+
+The iteration counts will not match my report's exactly. My scripts used different stopping
+tests for each method: Gauss-Seidel stopped on the change in voltage, the Newton-type
+methods on the mismatch. Here every method stops on the same test, the largest power
+mismatch, so the comparison is fair. The fast decoupled method here also uses the
+standard form, with $\Delta P/\lvert V\rvert$ and $\Delta Q/\lvert V\rvert$, which my
+[project page](/projects/load-flow-solvers-matlab) lists as a planned change to my own code.

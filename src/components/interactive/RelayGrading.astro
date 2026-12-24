@@ -1,0 +1,127 @@
+---
+/**
+ * Inverse-time overcurrent relays: IEC curves, and the grading margin between
+ * a downstream relay and the one behind it at a chosen fault current.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+
+const curves = [
+  { value: 'si', label: 'IEC standard inverse' },
+  { value: 'vi', label: 'IEC very inverse' },
+  { value: 'ei', label: 'IEC extremely inverse' },
+  { value: 'lti', label: 'IEC long-time inverse' },
+];
+---
+
+<Explorer
+  widget="relay-grading"
+  title="Grading two overcurrent relays"
+  lead="Relay A sits nearest the fault; relay B is its backup further upstream. For selectivity, A must trip first and B must wait a safe margin behind it at every fault current both can see."
+  note="Curves from IEC 60255-151: t = TMS · k / ((I/Iₛ)^α − 1). All settings are illustrative, not from a real feeder. A margin of 0.3 s is a common target: it covers the downstream breaker's interrupting time, the upstream relay's overshoot, and setting and CT errors."
+>
+  <Fragment slot="controls">
+    <Select param="ca" label="Relay A curve" value="si" options={curves} />
+    <Slider param="isa" label="Relay A pickup Iₛ" min={50} max={400} step={10} value={100} digits={0} unit="A" />
+    <Slider param="tmsa" label="Relay A time multiplier (TMS)" min={0.05} max={1} step={0.025} value={0.1} digits={3} />
+    <Select param="cb" label="Relay B curve" value="si" options={curves} />
+    <Slider param="isb" label="Relay B pickup Iₛ" min={50} max={600} step={10} value={150} digits={0} unit="A" />
+    <Slider param="tmsb" label="Relay B time multiplier (TMS)" min={0.05} max={1} step={0.025} value={0.3} digits={3} />
+    <Slider param="if" label="Fault current" min={200} max={8000} step={50} value={2000} digits={0} unit="A" />
+    <Slider param="cti" label="Required margin" min={0.2} max={0.5} step={0.05} value={0.3} digits={2} unit="s" />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="ta" label="Relay A trips after" />
+    <Readout name="tb" label="Relay B trips after" />
+    <Readout name="margin" label="Margin at this fault" />
+    <Readout name="state" label="Selectivity" status />
+  </Fragment>
+  <Plot role="plot" label="Operating time against current for both relays, log–log" caption="Time–current curves on log–log axes, as protection engineers draw them. The vertical line is the fault current you set." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable, formatNumber } from '../../lib/interactive/plot';
+  import { idmtTime, IEC_CURVES, type CurveId } from '../../lib/interactive/models';
+
+  const fmtT = (t: number) => (Number.isFinite(t) ? `${t.toFixed(3)} s` : 'does not trip');
+
+  mountAll('[data-widget="relay-grading"]', (root) => {
+    const svg = part<SVGSVGElement>(root, 'plot');
+    bindControls(root, (p) => {
+      const ca = p.ca as CurveId;
+      const cb = p.cb as CurveId;
+      const isa = Number(p.isa);
+      const isb = Number(p.isb);
+      const tmsa = Number(p.tmsa);
+      const tmsb = Number(p.tmsb);
+      const If = Number(p.if);
+      const cti = Number(p.cti);
+
+      const ta = idmtTime(ca, tmsa, isa, If);
+      const tb = idmtTime(cb, tmsb, isb, If);
+      setReadout(root, 'ta', fmtT(ta));
+      setReadout(root, 'tb', fmtT(tb));
+      const margin = tb - ta;
+      setReadout(root, 'margin', Number.isFinite(margin) ? `${margin.toFixed(3)} s` : '—');
+      if (!Number.isFinite(ta)) setStatus(root, 'state', 'bad', 'A does not see this fault');
+      else if (!Number.isFinite(tb)) setStatus(root, 'state', 'neutral', 'B gives no backup');
+      else if (margin >= cti) setStatus(root, 'state', 'good', 'Selective');
+      else if (margin > 0) setStatus(root, 'state', 'bad', 'Margin too small');
+      else setStatus(root, 'state', 'bad', 'B trips first');
+
+      // Lowest margin anywhere both relays operate, up to 8 kA: grading has to hold over the whole range.
+      let worst = { m: Infinity, at: NaN };
+      const lo = Math.max(isa, isb) * 1.1;
+      for (let i = 0; i <= 200; i++) {
+        const I = lo * (8000 / lo) ** (i / 200);
+        const m = idmtTime(cb, tmsb, isb, I) - idmtTime(ca, tmsa, isa, I);
+        if (Number.isFinite(m) && m < worst.m) worst = { m, at: I };
+      }
+
+      const xs = (is: number) => Array.from({ length: 140 }, (_, i) => is * 1.03 * ((10000 / (is * 1.03)) ** (i / 139)));
+      const series = [
+        { name: `A: ${IEC_CURVES[ca].label}`, slot: 1 as const, points: xs(isa).map((I) => [I, idmtTime(ca, tmsa, isa, I)] as [number, number]) },
+        { name: `B: ${IEC_CURVES[cb].label}`, slot: 2 as const, points: xs(isb).map((I) => [I, idmtTime(cb, tmsb, isb, I)] as [number, number]) },
+      ];
+      renderLegend(part(root, 'plot-legend'), series);
+      renderLinePlot(
+        svg,
+        series,
+        {
+          xLabel: 'Current (A)',
+          yLabel: 'Operating time (s)',
+          xScale: 'log',
+          yScale: 'log',
+          xDomain: [10, 10000],
+          yDomain: [0.01, 100],
+          hover: 'nearest',
+          refLines: [{ axis: 'x', value: If, label: `fault ${formatNumber(If)} A` }],
+          markers: [
+            ...(Number.isFinite(ta) ? [{ x: If, y: ta, slot: 1 as const, label: `A ${ta.toFixed(2)} s` }] : []),
+            ...(Number.isFinite(tb) ? [{ x: If, y: tb, slot: 2 as const, label: `B ${tb.toFixed(2)} s` }] : []),
+          ],
+          formatX: (v) => `${formatNumber(v)} A`,
+          formatY: (v) => `${formatNumber(v)} s`,
+        },
+        part(root, 'plot-tip'),
+      );
+      const grid = [1.5, 2, 3, 5, 10, 20].map((m) => m * isa);
+      renderTable(
+        part(root, 'table'),
+        ['Current (A)', 'Relay A (s)', 'Relay B (s)', 'Margin (s)'],
+        [
+          ...grid.map((I) => {
+            const a = idmtTime(ca, tmsa, isa, I);
+            const b = idmtTime(cb, tmsb, isb, I);
+            return [I.toFixed(0), fmtT(a), fmtT(b), Number.isFinite(b - a) ? (b - a).toFixed(3) : '—'];
+          }),
+          ['Smallest margin up to 8 kA', '', '', Number.isFinite(worst.m) ? `${worst.m.toFixed(3)} at ${worst.at.toFixed(0)} A` : '—'],
+        ],
+      );
+    });
+  });
+</script>

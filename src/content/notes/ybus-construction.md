@@ -8,6 +8,7 @@ updated: 2026-12-24
 topic: power-systems
 tags: ['ybus', 'load-flow', 'sparse-matrices', 'fundamentals']
 status: evergreen
+interactive: ['load-flow']
 ---
 
 ## The rule

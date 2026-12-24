@@ -1,0 +1,39 @@
+---
+title: Symmetrical components
+description: Fortescue's decomposition made visible. Unbalance any set of three phasors and watch it split into positive-, negative- and zero-sequence sets.
+group: concept
+courses: ['EE6L061', 'EE6L004']
+related:
+  - { label: 'Active, reactive and apparent power', href: '/interactive/ac-power' }
+  - { label: 'Distance protection', href: '/interactive/distance-relay' }
+order: 2
+date: 2026-12-24
+tags: ['symmetrical-components', 'unbalance', 'fault-analysis']
+---
+
+Fortescue showed in 1918 that any three phasors, however unbalanced, are the sum of three
+balanced sets: a positive sequence in a-b-c order, a negative sequence in a-c-b order, and a
+zero sequence with all three in phase. With the operator $a = 1\angle 120^\circ$,
+
+$$
+\begin{bmatrix} V_0 \\ V_1 \\ V_2 \end{bmatrix}
+= \frac{1}{3}
+\begin{bmatrix} 1 & 1 & 1 \\ 1 & a & a^2 \\ 1 & a^2 & a \end{bmatrix}
+\begin{bmatrix} V_a \\ V_b \\ V_c \end{bmatrix} .
+$$
+
+The point is that each sequence sees its own impedance and, in a balanced network, does not
+mix with the others. An unbalanced fault becomes three balanced problems joined at the fault.
+
+<SymComponents />
+
+## What to try
+
+- **Start from "phase a sagged to 0.5 pu".** The positive sequence drops to 0.833 pu and equal
+  negative- and zero-sequence components of 0.167 pu appear. The unbalance factor is 20 %.
+- **Open phase a.** $V_1$ = 0.667 pu, $V_2 = V_0$ = 0.333 pu.
+- **Short phases b and c together.** The zero sequence disappears and $V_1 = V_2$ = 0.5 pu.
+  A line-to-line fault has no path to earth, so it has no zero-sequence current. This is why
+  earth-fault relays, which look at zero sequence, ignore it.
+- **Reverse the sequence.** A balanced set in a-c-b order is *pure* negative sequence:
+  $V_1 = 0$ and $V_2$ = 1 pu. To a three-phase motor this means the field rotates backwards.

@@ -8,6 +8,7 @@ updated: 2026-12-24
 topic: power-systems
 tags: ['newton-raphson', 'load-flow', 'jacobian', 'numerical-methods']
 status: growing
+interactive: ['load-flow']
 ---
 
 ## The structure

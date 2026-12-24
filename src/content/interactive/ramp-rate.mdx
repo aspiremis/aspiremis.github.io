@@ -1,0 +1,55 @@
+---
+title: PV ramp-rate control with a battery
+description: The classical ramp-rate controller from my RDES seminar, running on a synthetic cloudy day. Change the ramp limit, the SOC gain and the battery size and watch the grid power, the battery and its state of charge.
+group: project
+courses: ['EE6L006']
+related:
+  - { label: 'Project: battery cycling in ramp-rate control', href: '/projects/pv-battery-ramp-rate-control' }
+order: 2
+date: 2026-12-24
+tags: ['solar-pv', 'battery-storage', 'ramp-rate-control']
+---
+
+Grid codes limit how fast a PV plant's output may change, typically to a few per cent of
+its rating per minute. A passing cloud can drop the output far faster than that. In classical
+ramp-rate control the grid power is held to the limit, and a battery supplies or absorbs the
+difference:
+
+$$
+\begin{gathered}
+P_g^{*} = P_{PV} - K\left(SOC^{*} - SOC\right),
+\qquad
+\left|P_g[k] - P_g[k-1]\right| \le r_{\max}\,\Delta t , \\
+P_b = P_g - P_{PV} .
+\end{gathered}
+$$
+
+The SOC term with gain $K$ slowly steers the battery back towards its target between cloud
+events. My [seminar](/projects/pv-battery-ramp-rate-control) rebuilt this controller in MATLAB
+to test the trade-off the paper studies: a higher $K$ restores the SOC faster, but works the
+battery harder. This explorer runs the same controller structure, with my seminar's plant and
+battery as the defaults.
+
+<RampRate />
+
+## What to try
+
+- **Leave the defaults.** With the shadows capped at 20 % of output, the 15 MW battery holds
+  the 5 %/min limit at every step. Its peak is 11.7 MW, and the SOC stays between 48.5 % and
+  50.1 %. Switch the power plot to the steepest drop: the PV output falls at up to 24 %/min as
+  the shadow arrives, the grid power slides down at the 5 %/min limit, and the battery covers
+  the gap between them.
+- **Compare K/C_b = 0, 1 and 3 h⁻¹.** Throughput rises with the gain, 2.47, 2.78 and 3.07 MWh,
+  while the final SOC moves closer to 50 %: 48.4 %, 49.6 % and 49.9 %. That is the trade-off
+  in the paper, and the direction my seminar found on its own 30-minute profile.
+- **Deepen the shadows to 0.3.** The battery now hits its 15 MW limit, and the ramp limit
+  breaks 11 times. No choice of gain fixes this (anywhere from 0 to 5 h⁻¹ leaves 10 to 13
+  violations): the converter is too small for the cloud. Raise the battery power to 25 MW and
+  the violations disappear.
+- **Tighten the limit to 2 %/min.** The battery has to cover each ramp for much longer.
+  Throughput nearly triples, to 7.74 MWh, the SOC range widens to 45.5–50.6 %, and the 15 MW
+  limit is reached once.
+
+These numbers come from the synthetic day on this page, so they will not match the tables on
+my project page, which used my own synthetic profiles. What carries over is the direction of
+each effect, not its size.

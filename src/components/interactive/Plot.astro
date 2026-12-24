@@ -1,0 +1,23 @@
+---
+/**
+ * Scaffold for one figure inside an <Explorer>: a legend row, the SVG, and a
+ * tooltip layer. The widget script draws into `[data-role="<role>"]`.
+ */
+interface Props {
+  role?: string;
+  label: string;
+  /** 'plane' figures are square and capped narrower so circles stay circles. */
+  kind?: 'line' | 'plane' | 'bars';
+  caption?: string;
+}
+const { role = 'plot', label, kind = 'line', caption } = Astro.props;
+---
+
+<figure class:list={['m-0', kind === 'plane' && 'mx-auto w-full max-w-md']}>
+  <div class="viz-legend" data-role={`${role}-legend`} hidden></div>
+  <div class="relative">
+    <svg data-role={role} role="img" aria-label={label}></svg>
+    <div class="viz-tip" data-role={`${role}-tip`} hidden></div>
+  </div>
+  {caption && <figcaption class="mt-2 text-xs text-subtle">{caption}</figcaption>}
+</figure>

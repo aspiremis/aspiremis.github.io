@@ -1,0 +1,71 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { isPublished } from '../../lib/utils';
+
+const pages = (await getCollection('interactive', isPublished)).sort((a, b) => a.data.order - b.data.order);
+
+const GROUPS = [
+  {
+    id: 'lab',
+    title: 'From my labs',
+    lead: 'Each one is built on an experiment I performed. Where I have readings, they sit on the plot next to the theory.',
+  },
+  {
+    id: 'project',
+    title: 'From my projects',
+    lead: 'The models from my coursework projects, rebuilt to run in the browser.',
+  },
+  {
+    id: 'concept',
+    title: 'Concepts',
+    lead: 'Core ideas from electrical and power systems engineering, worth seeing move.',
+  },
+] as const;
+
+const grouped = GROUPS.map((g) => ({ ...g, pages: pages.filter((p) => p.data.group === g.id) })).filter((g) => g.pages.length > 0);
+---
+
+<BaseLayout
+  title="Interactive explorers"
+  description="Interactive explorers for my power systems labs, projects and the core concepts behind them: drag a slider and watch the load flow, the relay or the rotor angle respond."
+>
+  <PageHeader
+    eyebrow="Learning"
+    title="Interactive explorers"
+    lead="Pages you can drag. Each explorer computes its result in your browser from the parameters you set. Anything measured is labelled as measured, and the rest is a model."
+  />
+
+  <div class="mx-auto max-w-(--container-page) px-5 pb-24 sm:px-8">
+    {
+      grouped.length === 0 ? (
+        <EmptyState title="No explorers yet" description="The first explorers are being written." />
+      ) : (
+        grouped.map((g) => (
+          <section class="mt-4 border-t border-line pt-10 first:mt-0 first:border-t-0 first:pt-0" aria-labelledby={`g-${g.id}`}>
+            <h2 id={`g-${g.id}`} class="text-h3 font-semibold text-fg">{g.title}</h2>
+            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{g.lead}</p>
+            <ul class="mt-6 grid gap-4 pb-10 sm:grid-cols-2 lg:grid-cols-3">
+              {g.pages.map((p) => (
+                <li>
+                  <a
+                    href={`/interactive/${p.id}`}
+                    class="group flex h-full flex-col rounded-card border border-line bg-surface p-5 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-line-strong"
+                  >
+                    <p class="text-[15px] font-semibold text-fg group-hover:text-accent">{p.data.title}</p>
+                    <p class="mt-2 flex-1 text-sm leading-relaxed text-muted">{p.data.description}</p>
+                    {p.data.courses.length > 0 && (
+                      <p class="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-subtle">{p.data.courses.join(' · ')}</p>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )
+    }
+  </div>
+</BaseLayout>

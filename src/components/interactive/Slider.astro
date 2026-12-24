@@ -1,0 +1,23 @@
+---
+/** A labelled range input bound by `bindControls` through `data-param`. */
+interface Props {
+  param: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  unit?: string;
+  digits?: number;
+}
+const { param, label, min, max, step, value, unit = '', digits = 2 } = Astro.props;
+const id = `ctl-${param}-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<div class="viz-control">
+  <div class="viz-control-head">
+    <label for={id}>{label}</label>
+    <output for={id} data-out={param}>{value.toFixed(digits)}{unit ? ` ${unit}` : ''}</output>
+  </div>
+  <input id={id} type="range" data-param={param} min={min} max={max} step={step} value={value} data-unit={unit} data-digits={digits} />
+</div>

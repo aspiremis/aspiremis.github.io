@@ -1,0 +1,50 @@
+---
+title: Phasor estimation in a numerical relay
+description: The sliding-window Fourier filter from my first software experiment, full-cycle against half-cycle, on a signal you can sag, phase-shift or hit with a decaying DC offset.
+group: lab
+courses: ['EE6P056']
+related:
+  - { label: 'Lab: Fourier phasor estimation', href: '/lab/psao/fourier-phasor-estimation' }
+  - { label: 'Harmonics and THD', href: '/interactive/harmonics' }
+order: 4
+date: 2026-12-24
+tags: ['numerical-relay', 'fourier', 'phasor-estimation', 'dft']
+---
+
+A numerical relay never sees a phasor. It sees samples, $N$ per cycle, and estimates the
+fundamental from the most recent window of them. With a full-cycle window of $N$ samples,
+the cosine and sine coefficients of the fundamental are
+
+$$
+\begin{aligned}
+X_c &= \frac{2}{N}\sum_{n=0}^{N-1} x_n \cos\frac{2\pi n}{N}, \\
+X_s &= \frac{2}{N}\sum_{n=0}^{N-1} x_n \sin\frac{2\pi n}{N},
+\end{aligned}
+$$
+
+and the peak magnitude is $\sqrt{X_c^2 + X_s^2}$. The half-cycle version uses $N/2$ samples
+and $4/N$ in place of $2/N$. In my [software experiment 1](/lab/psao/fourier-phasor-estimation)
+I wrote the full-cycle version in MATLAB and ran it on a 230 V signal sampled at 1 kHz, with
+30 %, 20 % and 10 % of the 3rd, 5th and 7th harmonics. Those are the defaults here.
+
+<FourierPhasor />
+
+## What to try
+
+- **Leave the defaults: a sag to 50 %.** The full-cycle estimate settles 19 ms after the
+  event, one sample short of one cycle. My report found the same: every change takes one
+  cycle to come through. The half-cycle window settles in 9 ms, half the time.
+- **Notice that the harmonics do nothing in steady state.** Over a full cycle, and also over a
+  half cycle, the 3rd, 5th and 7th harmonics are orthogonal to the fundamental and cancel out.
+  The estimate before and after the transient is exactly 230 V and 115 V.
+- **Choose the 2nd-harmonic signal.** The full-cycle filter still rejects it, but the
+  half-cycle one never settles. In the last cycle its estimate still wanders by about
+  15 V around the true 115 V. A half cycle only cancels *odd* harmonics, and the inrush
+  current of a transformer is rich in the 2nd.
+- **Add a decaying DC offset of 1.0 with a 40 ms time constant.** This is what a fault current
+  looks like when it starts at the worst point of the voltage wave. The full-cycle estimate
+  now takes 68 ms to settle and the half-cycle one does not settle within the 70 ms shown.
+  A DC offset that *decays* is not a constant, so neither window cancels it. This is why
+  many relays put a mimic filter in front of the Fourier filter.
+- **Change the samples per cycle.** The settling time hardly moves: it is set by the window
+  length, one cycle or half a cycle, not by the sampling rate.

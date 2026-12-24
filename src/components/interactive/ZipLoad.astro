@@ -1,0 +1,114 @@
+---
+/**
+ * ZIP load model. The presets are the coefficients I fitted to the four
+ * electronic-load records of Experiment 5; the shaded band is the voltage
+ * range each record actually covered, so the curve outside it is extrapolation.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="zip-load"
+  title="How a load's power responds to its voltage"
+  lead="A ZIP load mixes constant impedance (power ∝ V²), constant current (power ∝ V) and constant power. Pick one of my fitted records, or set your own mix."
+  note="Presets: coefficients fitted by least squares to my Experiment 5 records, with V₀ = 230 V. The shaded band is the voltage range that record covered; outside it the curve is the fit extrapolated, not data."
+>
+  <Fragment slot="controls">
+    <Select
+      wide
+      param="preset"
+      label="Preset"
+      value="cc"
+      options={[
+        { value: 'cc', label: 'My fit: constant-current mode, 3.000 A' },
+        { value: 'cp', label: 'My fit: constant-power mode, 300 W' },
+        { value: 'cr', label: 'My fit: constant-resistance mode, 180 Ω' },
+        { value: 'cpx', label: 'My fit: constant-power, extended run' },
+        { value: 'custom', label: 'Custom mix' },
+      ]}
+    />
+    <Slider param="a1" label="a₁, constant-current share" min={-1} max={2} step={0.0001} value={0.8855} digits={4} />
+    <Slider param="a2" label="a₂, constant-impedance share" min={-1} max={2} step={0.0001} value={0.0676} digits={4} />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="a0" label="a₀, constant-power share" />
+    <Readout name="p90" label="P/P₀ at 0.9 pu" />
+    <Readout name="p110" label="P/P₀ at 1.1 pu" />
+    <Readout name="n" label="Voltage sensitivity at 1 pu" />
+  </Fragment>
+  <Plot role="plot" label="Normalised power against normalised voltage for the chosen mix and the three pure load types" caption="a₀ = 1 − a₁ − a₂, so every mix passes through (1, 1). The sensitivity is the slope (dP/P)/(dV/V) at 1 pu, a₁ + 2a₂: 0 for constant power, 1 for constant current, 2 for constant impedance." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setParam, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable, type Series } from '../../lib/interactive/plot';
+  import { zipPower } from '../../lib/interactive/models';
+
+  /** Experiment 5 fits: a1, a2, and the voltage range of the record in pu of 230 V. */
+  const PRESETS: Record<string, { a1: number; a2: number; range: [number, number]; label: string }> = {
+    cc: { a1: 0.8855, a2: 0.0676, range: [170.68 / 230, 243.76 / 230], label: 'CC record' },
+    cp: { a1: 0.0149, a2: -0.004, range: [105.4 / 230, 246.38 / 230], label: 'CP record' },
+    cr: { a1: -0.021, a2: 1.0099, range: [162.47 / 230, 243.26 / 230], label: 'CR record' },
+    cpx: { a1: 0.8222, a2: -0.4921, range: [79.02 / 230, 246.38 / 230], label: 'extended CP record' },
+  };
+
+  mountAll('[data-widget="zip-load"]', (root) => {
+    const svg = part<SVGSVGElement>(root, 'plot');
+    const preset = root.querySelector<HTMLSelectElement>('[data-param="preset"]')!;
+    // Choosing a preset sets the sliders; moving a slider switches to "custom".
+    preset.addEventListener('change', () => {
+      const pr = PRESETS[preset.value];
+      if (pr) {
+        setParam(root, 'a1', pr.a1);
+        setParam(root, 'a2', pr.a2);
+      }
+    });
+    root.querySelectorAll<HTMLInputElement>('input[data-param="a1"], input[data-param="a2"]').forEach((s) =>
+      s.addEventListener('input', () => {
+        preset.value = 'custom';
+      }),
+    );
+
+    bindControls(root, (p) => {
+      const a1 = Number(p.a1);
+      const a2 = Number(p.a2);
+      const a0 = 1 - a1 - a2;
+      const pr = PRESETS[String(p.preset)];
+      const vs = Array.from({ length: 121 }, (_, i) => 0.3 + (i * 0.9) / 120);
+      const series: Series[] = [
+        { name: pr ? `ZIP mix (${pr.label})` : 'ZIP mix', slot: 1, points: vs.map((v) => [v, zipPower(a0, a1, a2, v)]) },
+        { name: 'Constant impedance', slot: 2, dashed: true, points: vs.map((v) => [v, v * v]) },
+        { name: 'Constant current', slot: 3, dashed: true, points: vs.map((v) => [v, v]) },
+        { name: 'Constant power', slot: 4, dashed: true, points: vs.map((v) => [v, 1]) },
+      ];
+      setReadout(root, 'a0', a0.toFixed(4));
+      setReadout(root, 'p90', zipPower(a0, a1, a2, 0.9).toFixed(4));
+      setReadout(root, 'p110', zipPower(a0, a1, a2, 1.1).toFixed(4));
+      setReadout(root, 'n', (a1 + 2 * a2).toFixed(3));
+      renderLegend(part(root, 'plot-legend'), series);
+      renderLinePlot(
+        svg,
+        series,
+        {
+          xLabel: 'Voltage V/V₀ (pu)',
+          yLabel: 'Power P/P₀ (pu)',
+          xDomain: [0.3, 1.2],
+          yDomain: [0, 1.5],
+          band: pr ? { from: pr.range[0], to: pr.range[1], label: 'range of my record' } : undefined,
+          formatX: (v) => `${v.toFixed(2)} pu`,
+          formatY: (v) => v.toFixed(3),
+        },
+        part(root, 'plot-tip'),
+      );
+      renderTable(
+        part(root, 'table'),
+        ['V/V₀ (pu)', 'V at V₀ = 230 V', 'ZIP mix P/P₀', 'Const. Z', 'Const. I', 'Const. P'],
+        [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.05, 1.1].map((v) => [v.toFixed(2), `${(v * 230).toFixed(0)} V`, zipPower(a0, a1, a2, v).toFixed(4), (v * v).toFixed(4), v.toFixed(4), '1.0000']),
+      );
+    });
+  });
+</script>

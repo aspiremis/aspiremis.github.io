@@ -1,0 +1,20 @@
+---
+/** A labelled select bound by `bindControls` through `data-param`. */
+interface Props {
+  param: string;
+  label: string;
+  options: Array<{ value: string; label: string }>;
+  value?: string;
+  /** Span two grid columns, for options too long for one. */
+  wide?: boolean;
+}
+const { param, label, options, value = options[0]?.value, wide = false } = Astro.props;
+const id = `ctl-${param}-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<div class:list={['viz-control', { 'sm:col-span-2': wide }]}>
+  <div class="viz-control-head"><label for={id}>{label}</label></div>
+  <select id={id} data-param={param}>
+    {options.map((o) => <option value={o.value} selected={o.value === value}>{o.label}</option>)}
+  </select>
+</div>

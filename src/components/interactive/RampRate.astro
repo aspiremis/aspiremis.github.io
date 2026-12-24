@@ -1,0 +1,182 @@
+---
+/**
+ * Classical ramp-rate control of a PV plant with a battery, the controller
+ * structure from my RDES seminar, on a synthetic profile generated in the
+ * browser (not the seminar's profile, and not measured data).
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="ramp-rate"
+  title="Smoothing PV with a battery: classical ramp-rate control"
+  lead="Clouds make PV output fall and recover in under a minute. A ramp limiter holds the grid power's rate of change; the battery fills the gap, and an SOC loop with gain K slowly pulls its charge back to 50 %."
+  note="The PV profile is synthetic: a clear-sky curve with cloud shadows, generated in your browser. It is not measured and is not the profile from my seminar. The controller follows my seminar model: 100 MW plant, 5 s steps, SOC target 50 % within 20–90 %, efficiency 0.95 each way."
+>
+  <Fragment slot="controls">
+    <Slider param="ramp" label="Ramp limit" min={1} max={20} step={1} value={5} digits={0} unit="%/min" />
+    <Slider param="k" label="SOC gain K/C_b" min={0} max={5} step={0.25} value={1} digits={2} unit="h⁻¹" />
+    <Slider param="pb" label="Battery power rating" min={5} max={60} step={1} value={15} digits={0} unit="MW" />
+    <Slider param="cb" label="Battery energy C_b" min={5} max={60} step={1} value={20} digits={0} unit="MWh" />
+    <Select
+      param="sky"
+      label="Synthetic sky"
+      value="scattered"
+      options={[
+        { value: 'scattered', label: 'Scattered (12 shadows)' },
+        { value: 'broken', label: 'Broken (30 shadows)' },
+        { value: 'few', label: 'A few deep (5 shadows)' },
+      ]}
+    />
+    <Slider param="depth" label="Deepest cloud shadow" min={0.1} max={0.9} step={0.05} value={0.2} digits={2} unit="× output" />
+    <Select
+      param="view"
+      label="Power plot shows"
+      value="day"
+      options={[
+        { value: 'day', label: 'All six hours' },
+        { value: 'zoom', label: 'Steepest drop, 10 min' },
+      ]}
+    />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="pvRamp" label="Steepest PV ramp" />
+    <Readout name="gridRamp" label="Steepest grid ramp" />
+    <Readout name="viol" label="Ramp limit" status />
+    <Readout name="peak" label="Peak battery power" />
+    <Readout name="thr" label="Battery throughput Σ|P_b|Δt" />
+    <Readout name="soc" label="SOC range" />
+    <Readout name="socEnd" label="Final SOC" />
+  </Fragment>
+  <Plot role="power" label="PV output and grid power over six hours" caption="PV output and the smoothed power the grid receives. The gap between them is the battery. Over six hours it is too thin to see, so zoom in on the steepest drop." />
+  <Plot role="soc" label="Battery state of charge over six hours" caption="State of charge. With K = 0 nothing pulls it back towards 50 %, so it drifts with every cloud." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable, type Series } from '../../lib/interactive/plot';
+  import { syntheticPV, rampControl } from '../../lib/interactive/models';
+
+  const SKY: Record<string, { clouds: number; seed: number; scale: number }> = {
+    scattered: { clouds: 12, seed: 11, scale: 1 },
+    broken: { clouds: 30, seed: 23, scale: 0.8 },
+    few: { clouds: 5, seed: 5, scale: 1.15 },
+  };
+  const DT = 5;
+  const HOURS = 6;
+  const START = 9; // clock time of the first sample
+  const clock = (h: number) => {
+    const t = START + h;
+    const hh = Math.floor(t);
+    const mm = Math.round((t - hh) * 60);
+    return `${String(hh).padStart(2, '0')}:${String(mm === 60 ? 0 : mm).padStart(2, '0')}`;
+  };
+  /** Minutes since the start, as a clock time to the second. */
+  const clockSec = (min: number) => {
+    const s = Math.round((START * 60 + min) * 60);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  };
+
+  mountAll('[data-widget="ramp-rate"]', (root) => {
+    let profile = { key: '', pv: [] as number[] };
+    bindControls(root, (p) => {
+      const sky = SKY[String(p.sky)];
+      const depth = Math.min(0.95, Number(p.depth) * sky.scale);
+      const key = `${p.sky}|${depth}`;
+      if (profile.key !== key) profile = { key, pv: syntheticPV({ rated: 100, hours: HOURS, dt: DT, clouds: sky.clouds, depth, seed: sky.seed }) };
+      const pv = profile.pv;
+      const r = rampControl(pv, {
+        rated: 100,
+        dt: DT,
+        rampPctPerMin: Number(p.ramp),
+        kOverCb: Number(p.k),
+        pbMax: Number(p.pb),
+        cb: Number(p.cb),
+        socTarget: 0.5,
+        socMin: 0.2,
+        socMax: 0.9,
+        eta: 0.95,
+      });
+
+      setReadout(root, 'pvRamp', `${r.maxPvRampPct.toFixed(1)} %/min`);
+      setReadout(root, 'gridRamp', `${r.maxGridRampPct.toFixed(2)} %/min`);
+      setStatus(root, 'viol', r.violations === 0 ? 'good' : 'bad', r.violations === 0 ? 'Held at every step' : `Broken at ${r.violations} of ${pv.length - 1} steps`);
+      setReadout(root, 'peak', `${r.peakPb.toFixed(2)} MW`);
+      setReadout(root, 'thr', `${r.throughput.toFixed(2)} MWh`);
+      const socMin = Math.min(...r.soc) * 100;
+      const socMax = Math.max(...r.soc) * 100;
+      setReadout(root, 'soc', `${socMin.toFixed(1)}–${socMax.toFixed(1)} %`);
+      setReadout(root, 'socEnd', `${(r.finalSoc * 100).toFixed(1)} %`);
+
+      // Draw every 3rd sample (15 s): enough for the shape; the metrics use all of them.
+      const thin = (a: Array<[number, number]>) => a.filter((_, i) => i % 3 === 0);
+      const hours = pv.map((_, i) => (i * DT) / 3600);
+      // PV first so the grid power, the controlled quantity, draws on top.
+      let power: Series[];
+      let powerOpts;
+      if (p.view === 'zoom') {
+        // Ten minutes around the steepest one-step PV fall, every sample, x in minutes.
+        let k = 1;
+        for (let i = 2; i < pv.length; i++) if (pv[i] - pv[i - 1] < pv[k] - pv[k - 1]) k = i;
+        const m0 = (k * DT) / 60 - 4;
+        const m1 = m0 + 10;
+        const idx = pv.map((_, i) => i).filter((i) => (i * DT) / 60 >= m0 && (i * DT) / 60 <= m1);
+        const lo = Math.min(...idx.map((i) => Math.min(pv[i], r.pg[i])));
+        const hi = Math.max(...idx.map((i) => Math.max(pv[i], r.pg[i])));
+        const pad = Math.max(2, (hi - lo) * 0.15);
+        power = [
+          { name: 'PV output', slot: 2, points: idx.map((i) => [(i * DT) / 60, pv[i]] as [number, number]) },
+          { name: 'Grid power', slot: 1, points: idx.map((i) => [(i * DT) / 60, r.pg[i]] as [number, number]) },
+        ];
+        powerOpts = {
+          xLabel: 'Time of day (synthetic day)',
+          yLabel: 'Power (MW)',
+          xDomain: [m0, m1] as [number, number],
+          yDomain: [Math.max(0, lo - pad), Math.min(100, hi + pad)] as [number, number],
+          formatX: clockSec,
+          tickX: (m: number) => clock(m / 60),
+          formatY: (v: number) => `${v.toFixed(2)} MW`,
+        };
+      } else {
+        power = [
+          { name: 'PV output', slot: 2, points: thin(hours.map((h, i) => [h, pv[i]] as [number, number])) },
+          { name: 'Grid power', slot: 1, points: thin(hours.map((h, i) => [h, r.pg[i]] as [number, number])) },
+        ];
+        powerOpts = { xLabel: 'Time of day (synthetic day)', yLabel: 'Power (MW)', xDomain: [0, HOURS] as [number, number], yDomain: [0, 100] as [number, number], formatX: clock, tickX: clock, formatY: (v: number) => `${v.toFixed(1)} MW` };
+      }
+      renderLegend(part(root, 'power-legend'), power);
+      renderLinePlot(part<SVGSVGElement>(root, 'power'), power, powerOpts, part(root, 'power-tip'));
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'soc'),
+        [{ name: 'State of charge', slot: 3, points: thin(hours.map((h, i) => [h, r.soc[i] * 100] as [number, number])) }],
+        {
+          xLabel: 'Time of day (synthetic day)',
+          yLabel: 'State of charge (%)',
+          xDomain: [0, HOURS],
+          yDomain: [0, 100],
+          refLines: [
+            { axis: 'y', value: 50, label: 'target 50 %' },
+            { axis: 'y', value: 20, label: 'limit 20 %' },
+            { axis: 'y', value: 90, label: 'limit 90 %' },
+          ],
+          formatX: clock,
+          tickX: clock,
+          formatY: (v) => `${v.toFixed(2)} %`,
+        },
+        part(root, 'soc-tip'),
+      );
+
+      const every = Math.round(1800 / DT);
+      renderTable(
+        part(root, 'table'),
+        ['Time', 'PV (MW)', 'Grid (MW)', 'Battery (MW, + discharging)', 'SOC (%)'],
+        pv.map((_, i) => i).filter((i) => i % every === 0).map((i) => [clock(hours[i]), pv[i].toFixed(2), r.pg[i].toFixed(2), r.pb[i].toFixed(2), (r.soc[i] * 100).toFixed(2)]),
+      );
+    });
+  });
+</script>

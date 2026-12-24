@@ -1,0 +1,110 @@
+---
+/**
+ * A three-zone mho distance relay on the R–X plane: where a fault's apparent
+ * impedance lands, how fault resistance and remote infeed move it, and how
+ * close a heavy load comes to the zone-3 circle.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="distance-relay"
+  title="Where does the relay think the fault is?"
+  lead="A distance relay divides voltage by current and asks whether the result falls inside its circles. Fault resistance and current fed in from the far end both push that point to the right, so a fault can look further away than it is."
+  note="Mho circles pass through the origin with their diameter along the line angle. The line is 10 Ω (secondary) at the angle you set. Zone reaches are percentages of that line; zone 2 and 3 trip after coordination delays. Illustrative settings, not from a real scheme."
+>
+  <Fragment slot="controls">
+    <Slider param="ang" label="Line impedance angle" min={60} max={88} step={1} value={75} digits={0} unit="°" />
+    <Slider param="z1" label="Zone 1 reach" min={70} max={90} step={5} value={80} digits={0} unit="% of line" />
+    <Slider param="z2" label="Zone 2 reach" min={100} max={150} step={5} value={120} digits={0} unit="% of line" />
+    <Slider param="z3" label="Zone 3 reach" min={150} max={300} step={10} value={220} digits={0} unit="% of line" />
+    <Slider param="m" label="Fault location" min={0} max={200} step={1} value={70} digits={0} unit="% of line" />
+    <Slider param="rf" label="Fault resistance" min={0} max={15} step={0.25} value={0} digits={2} unit="Ω" />
+    <Slider param="k" label="Remote infeed (I_total / I_relay)" min={1} max={3} step={0.1} value={1} digits={1} unit="×" />
+    <Slider param="zl" label="Load impedance (at 0.9 pf)" min={8} max={80} step={1} value={25} digits={0} unit="Ω" />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="zapp" label="Apparent impedance" />
+    <Readout name="zone" label="Relay decision" status />
+    <Readout name="seen" label="Fault appears at" />
+    <Readout name="load" label="Load point" status />
+  </Fragment>
+  <Plot role="plane" kind="plane" label="R–X diagram with three mho zones, the protected line, the fault point and the load point" caption="R–X plane, in ohms. The grey line is the protected line, from the relay at the origin to 100 %." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderPlane, renderLegend, renderTable } from '../../lib/interactive/plot';
+  import { abs, arg, deg, polar, rad, scale } from '../../lib/interactive/complex';
+  import { insideMho, apparentImpedance } from '../../lib/interactive/models';
+
+  const LINE = 10; // Ω secondary
+  const LOAD_ANGLE = Math.acos(0.9);
+
+  mountAll('[data-widget="distance-relay"]', (root) => {
+    bindControls(root, (p) => {
+      const zl = polar(LINE, rad(Number(p.ang)));
+      const reach = [Number(p.z1), Number(p.z2), Number(p.z3)].map((r) => scale(zl, r / 100));
+      const zf = apparentImpedance(zl, Number(p.m) / 100, Number(p.rf), Number(p.k));
+      const zload = polar(Number(p.zl), LOAD_ANGLE);
+
+      const zone = reach.findIndex((zr) => insideMho(zf, zr));
+      setReadout(root, 'zapp', `${abs(zf).toFixed(2)} Ω ∠ ${deg(arg(zf)).toFixed(1)}°`);
+      const DECISION = ['Zone 1: trips instantly', 'Zone 2: trips after a delay', 'Zone 3: backup, longer delay'];
+      if (zone >= 0) setStatus(root, 'zone', zone === 0 ? 'good' : 'neutral', DECISION[zone]);
+      else setStatus(root, 'zone', 'bad', 'Outside all zones: no trip');
+      // Projection of the apparent impedance onto the line: how far away the fault "looks".
+      const along = (zf.re * zl.re + zf.im * zl.im) / (LINE * LINE);
+      setReadout(root, 'seen', `${(along * 100).toFixed(0)} % of the line (really ${Number(p.m)} %)`);
+      const loadIn = insideMho(zload, reach[2]);
+      setStatus(root, 'load', loadIn ? 'bad' : 'good', loadIn ? 'Inside zone 3: would trip on load' : 'Clear of zone 3');
+
+      // Zone labels sit on each circle perpendicular to the line, which puts all three on
+      // one ray from the origin, clear of the line, the fault and each other.
+      const circles = reach.map((zr, i) => ({
+        cx: zr.re / 2,
+        cy: zr.im / 2,
+        r: abs(zr) / 2,
+        slot: (i + 1) as 1 | 2 | 3,
+        label: `Z${i + 1}`,
+        labelAngle: Number(p.ang) + 90,
+      }));
+      // Frame the bounding box of everything drawn.
+      const c3 = circles[2];
+      const xs = [c3.cx - c3.r, c3.cx + c3.r, 0, zf.re, zload.re, zl.re];
+      const ys = [c3.cy - c3.r, c3.cy + c3.r, 0, zf.im, zload.im, zl.im];
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const ext = (Math.max(x1 - x0, y1 - y0) / 2) * 1.2;
+      renderPlane(part<SVGSVGElement>(root, 'plane'), [], {
+        xLabel: 'R (Ω)',
+        yLabel: 'X (Ω)',
+        centre: [(x0 + x1) / 2, (y0 + y1) / 2],
+        extent: ext,
+        circles,
+        segments: [{ from: [0, 0], to: [zl.re, zl.im], label: 'line', side: -1 }],
+        points: [
+          { x: zf.re, y: zf.im, slot: 4, label: 'fault' },
+          { x: zload.re, y: zload.im, slot: 4, label: 'load' },
+        ],
+      });
+      renderLegend(part(root, 'plane-legend'), [
+        { name: 'Zone 1', slot: 1 },
+        { name: 'Zone 2', slot: 2 },
+        { name: 'Zone 3', slot: 3 },
+      ]);
+      renderTable(
+        part(root, 'table'),
+        ['Item', 'R (Ω)', 'X (Ω)', '|Z| (Ω)', 'Angle'],
+        [
+          ['Line, 100 %', zl.re.toFixed(2), zl.im.toFixed(2), LINE.toFixed(2), `${Number(p.ang)}°`],
+          ...reach.map((zr, i) => [`Zone ${i + 1} reach`, zr.re.toFixed(2), zr.im.toFixed(2), abs(zr).toFixed(2), `${Number(p.ang)}°`]),
+          ['Apparent fault impedance', zf.re.toFixed(2), zf.im.toFixed(2), abs(zf).toFixed(2), `${deg(arg(zf)).toFixed(1)}°`],
+          ['Load', zload.re.toFixed(2), zload.im.toFixed(2), abs(zload).toFixed(2), `${deg(LOAD_ANGLE).toFixed(1)}°`],
+        ],
+      );
+    });
+  });
+</script>

@@ -1,0 +1,50 @@
+---
+title: The ZIP load model
+description: How a load's power depends on its voltage, with the coefficients I fitted to my four electronic-load records as presets and the range each record actually covered shaded in.
+group: lab
+courses: ['EE6P056']
+related:
+  - { label: 'Lab: ZIP load model', href: '/lab/psao/zip-load-model' }
+  - { label: 'The P–V nose curve', href: '/interactive/pv-curve' }
+order: 3
+date: 2026-12-24
+tags: ['load-modelling', 'zip', 'voltage-stability']
+---
+
+A load-flow study needs to know what a load does when its voltage moves. The ZIP model
+answers with three numbers:
+
+$$
+\frac{P}{P_0} = a_0 + a_1\,\frac{V}{V_0} + a_2\left(\frac{V}{V_0}\right)^2,
+\qquad a_0 + a_1 + a_2 = 1,
+$$
+
+where $a_0$ is the constant-power share, $a_1$ the constant-current share and $a_2$ the
+constant-impedance share. In [Experiment 5](/lab/psao/zip-load-model) I ran an electronic
+load in each of its three modes while sweeping the supply with a variac, and fitted these
+coefficients to each record by least squares. The presets below are those fits.
+
+<ZipLoad />
+
+## What the fits show
+
+- **Each mode came back dominated by its own term.** At 0.9 pu, my constant-current fit draws
+  0.8986 of its rated power, the constant-power fit 0.9993 and the constant-resistance fit
+  0.8102. Those are close to the ideal 0.9, 1 and 0.81.
+- **Watch the shaded band.** A fit is only evidence inside the voltage range it was fitted on.
+  My constant-current record covered 0.74–1.06 pu; below that the curve is the quadratic
+  extrapolated, not anything I measured.
+- **The extended constant-power run is the odd one.** Its fit has a *negative* constant-impedance
+  share, −0.4921, and a voltage sensitivity of −0.162 at 1 pu. That is not a real load type.
+  The load held 300 W down to about 99 V and then ran into a current ceiling, behaving
+  as constant current below it. One quadratic forced across both regions describes neither.
+  The fitted curve even rises to 1.0113 at 0.9 pu, above the 300 W the load was set to hold.
+
+## What to try
+
+- **Pick the constant-power fit and imagine it on a weak line.** As the voltage falls, a
+  constant-power load draws *more* current to hold its power, which pulls the voltage down
+  further. Compare it with the nose on the [P–V curve](/interactive/pv-curve): constant-power
+  loads are the ones that push a system over it.
+- **Set a custom mix of 0.5 constant impedance and 0.5 constant current.** The sensitivity is
+  1.5: a 1 % voltage drop cuts the power by about 1.5 %.

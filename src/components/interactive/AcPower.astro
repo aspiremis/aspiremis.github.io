@@ -1,0 +1,105 @@
+---
+/**
+ * Single-phase AC power: the power triangle and the instantaneous power
+ * p(t) = VI cos φ (1 + cos 2ωt) + VI sin φ sin 2ωt.
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="ac-power"
+  title="Active, reactive and apparent power"
+  lead="Shift the current away from the voltage and watch the instantaneous power. It still averages to P, but now part of every cycle flows back to the source: that back-and-forth exchange is reactive power."
+  note="Single-phase, 50 Hz, sinusoidal voltage and current. Positive φ means the current lags the voltage (an inductive load)."
+>
+  <Fragment slot="controls">
+    <Slider param="V" label="Voltage, rms" min={100} max={440} step={5} value={230} digits={0} unit="V" />
+    <Slider param="I" label="Current, rms" min={0} max={50} step={0.5} value={10} digits={1} unit="A" />
+    <Slider param="phi" label="Current lags voltage by φ" min={-90} max={90} step={1} value={30} digits={0} unit="°" />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="P" label="Active power P" />
+    <Readout name="Q" label="Reactive power Q" />
+    <Readout name="S" label="Apparent power S" />
+    <Readout name="pf" label="Power factor" />
+  </Fragment>
+  <Plot role="tri" kind="plane" label="The power triangle in the complex power plane" caption="S = P + jQ. Q is positive when the load absorbs reactive power (lagging current)." />
+  <Plot role="pt" label="Instantaneous power over two cycles and its two parts" caption="p(t) and its two parts. The first never goes negative and averages to P. The second averages to zero, and its peak is Q." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderPlane, renderTable, formatNumber } from '../../lib/interactive/plot';
+
+  const unit = (v: number, u: string) => (Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(2)} k${u}` : `${v.toFixed(1)} ${u}`);
+
+  mountAll('[data-widget="ac-power"]', (root) => {
+    bindControls(root, (p) => {
+      const V = Number(p.V);
+      const I = Number(p.I);
+      const phi = (Number(p.phi) * Math.PI) / 180;
+      const P = V * I * Math.cos(phi);
+      const Q = V * I * Math.sin(phi);
+      const S = V * I;
+      setReadout(root, 'P', unit(P, 'W'));
+      setReadout(root, 'Q', unit(Q, 'var'));
+      setReadout(root, 'S', unit(S, 'VA'));
+      setReadout(root, 'pf', Math.abs(phi) < 1e-9 ? '1.000 (unity)' : `${Math.cos(phi).toFixed(3)} ${phi > 0 ? 'lagging' : 'leading'}`);
+
+      const k = 1000; // draw the triangle in kVA
+      renderPlane(part<SVGSVGElement>(root, 'tri'), [], {
+        xLabel: 'P (kW)',
+        yLabel: 'Q (kvar)',
+        extent: Math.max(S / k, 0.5) * 0.8,
+        centre: [P / k / 2, Q / k / 2],
+        segments: [
+          // Keep every label outside the triangle, whichever way Q points.
+          { from: [0, 0], to: [P / k, 0], slot: 1, label: 'P', side: Q >= 0 ? 1 : -1 },
+          { from: [P / k, 0], to: [P / k, Q / k], slot: 2, label: 'Q', side: Q >= 0 ? 1 : -1 },
+          { from: [0, 0], to: [P / k, Q / k], slot: 3, label: 'S', side: Q >= 0 ? -1 : 1 },
+        ],
+      });
+
+      const w = 2 * Math.PI * 50;
+      const ts = Array.from({ length: 241 }, (_, i) => (i * 0.04) / 240);
+      const series = [
+        { name: 'p(t), total', slot: 1 as const, points: ts.map((t) => [t, V * I * (Math.cos(phi) + Math.cos(2 * w * t - phi))] as [number, number]) },
+        { name: 'P(1 + cos 2ωt): delivered', slot: 2 as const, dashed: true, points: ts.map((t) => [t, P * (1 + Math.cos(2 * w * t))] as [number, number]) },
+        { name: 'Q sin 2ωt: exchanged', slot: 3 as const, dashed: true, points: ts.map((t) => [t, Q * Math.sin(2 * w * t)] as [number, number]) },
+      ];
+      renderLegend(part(root, 'pt-legend'), series);
+      const lim = Math.max(2 * S, 100);
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'pt'),
+        series,
+        {
+          xLabel: 'Time (ms)',
+          yLabel: 'Power (W)',
+          xDomain: [0, 0.04],
+          yDomain: [-lim * 0.6, lim * 1.05],
+          refLines: [{ axis: 'y', value: P, label: `average = P = ${unit(P, 'W')}` }],
+          formatX: (v) => `${(v * 1000).toFixed(1)}`,
+          tickX: (v) => `${Math.round(v * 1000)}`,
+          formatY: (v) => `${formatNumber(v)} W`,
+        },
+        part(root, 'pt-tip'),
+      );
+      const neg = ts.filter((t) => Math.cos(phi) + Math.cos(2 * w * t - phi) < 0).length / ts.length;
+      renderTable(
+        part(root, 'table'),
+        ['Quantity', 'Value'],
+        [
+          ['P = VI cos φ', unit(P, 'W')],
+          ['Q = VI sin φ', unit(Q, 'var')],
+          ['S = VI', unit(S, 'VA')],
+          ['Peak of p(t)', unit(V * I * (Math.cos(phi) + 1), 'W')],
+          ['Minimum of p(t)', unit(V * I * (Math.cos(phi) - 1), 'W')],
+          ['Share of each cycle with p(t) < 0', `${(neg * 100).toFixed(1)} %`],
+        ],
+      );
+    });
+  });
+</script>

@@ -1,0 +1,54 @@
+---
+title: Distance protection on the R–X plane
+description: A three-zone mho relay, and why fault resistance, remote infeed and heavy load all make it see something other than the true distance to the fault.
+group: concept
+courses: ['EE6L004']
+related:
+  - { label: 'Grading overcurrent relays', href: '/interactive/relay-grading' }
+  - { label: 'Symmetrical components', href: '/interactive/symmetrical-components' }
+order: 5
+date: 2026-12-24
+tags: ['protection', 'distance-relay', 'mho']
+---
+
+Overcurrent relays need the fault current to be larger than any load current, and on a
+meshed transmission network that is not reliable. A distance relay measures something
+better: the impedance $Z = V/I$ at its location. For a solid fault at a fraction $m$ of the
+line, that is simply $m Z_L$, so it tells the relay how far away the fault is.
+
+A mho characteristic is a circle through the origin whose diameter is the reach $Z_r$ along
+the line angle. A point $Z$ lies inside it when
+
+$$
+\left| Z - \tfrac{1}{2}Z_r \right| \le \tfrac{1}{2}\lvert Z_r\rvert .
+$$
+
+Zone 1 typically reaches about 80 % of the line and trips at once. It stops short of 100 %
+so that errors cannot make it overreach into the next line. Zone 2 covers the rest of the
+line with a delay, and zone 3 backs up the next line.
+
+With fault resistance $R_f$ and current $I_{remote}$ fed into the fault from the far end, the
+relay sees
+
+$$
+Z_\text{seen} = m Z_L + R_f\left(1 + \frac{I_{remote}}{I_{relay}}\right),
+$$
+
+taking the infeed in phase with the local current. This is the simplest form, and real infeed
+also rotates the point.
+
+<DistanceRelay />
+
+## What to try
+
+- **Add fault resistance at 70 % of the line.** Up to about 1.95 Ω the fault stays in zone 1.
+  Beyond that it drops into zone 2 and the trip is delayed, even though the fault has not
+  moved. The mho circle is narrow at the reach point, which is why resistive faults are its
+  weak spot.
+- **Add remote infeed.** With 2 Ω of fault resistance and infeed doubling the fault current,
+  the relay sees 8.92 Ω instead of 7.76 Ω. Infeed makes the fault look further away, an
+  *underreach*.
+- **Lower the load impedance.** A heavy load is just a low impedance at a small angle. Below
+  about 14 Ω at 0.9 power factor it enters zone 3 with the defaults, and the relay would trip
+  a healthy, loaded line. This is *load encroachment*, and zone-3 trips of heavily loaded
+  lines have featured in blackout investigations, including the 2003 North American blackout.

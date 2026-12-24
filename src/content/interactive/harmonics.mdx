@@ -1,0 +1,43 @@
+---
+title: Harmonics and THD
+description: Build a distorted wave from its harmonics and read off THD, rms and crest factor against the IEEE 519 voltage limits. The defaults are the signal from my first software experiment.
+group: concept
+courses: ['EE6L002', 'EE6P056']
+related:
+  - { label: 'Note: THD, TDD and IEEE 519', href: '/notes/thd-and-ieee-519' }
+  - { label: 'Phasor estimation', href: '/interactive/fourier-phasor' }
+order: 3
+date: 2026-12-24
+tags: ['power-quality', 'harmonics', 'thd', 'ieee-519']
+---
+
+A periodic waveform that is not a pure sine is a sum of sines at whole multiples of the
+fundamental. Total harmonic distortion compares the rms of everything above the fundamental
+with the fundamental itself:
+
+$$
+\begin{aligned}
+\mathrm{THD} &= \frac{\sqrt{\sum_{h \ge 2} V_h^2}}{V_1}\times 100\,\%, \\
+V_\text{rms} &= V_1\sqrt{1 + \left(\mathrm{THD}/100\right)^2} .
+\end{aligned}
+$$
+
+The defaults below are the harmonics of the test signal in my
+[software experiment 1](/lab/psao/fourier-phasor-estimation): 3rd at 30 %, 5th at 20 % and 7th
+at 10 % of a 230 V fundamental. The explorer gives a THD of 37.4 % and a true rms of 245.6 V,
+which are the values in my report.
+
+<Harmonics />
+
+## What to try
+
+- **Move the harmonic phase slider.** The THD and the rms do not change at all, but the peak
+  does. With these three harmonics the crest factor goes from 1.174 at 0° (a flattened wave,
+  with a *lower* peak than a sine) to 1.589 at 180° (a peaky one). THD tells you how much
+  distortion there is, not what it does to insulation or to rectifiers that charge on the peak.
+- **Step through the voltage levels.** The same 5 % of 5th harmonic that IEEE 519 accepts
+  below 1 kV is over the limit at every higher level: 3 % at 1–69 kV, then 1.5 % and 1 %.
+  Distortion at higher voltage reaches many more customers. My [note on THD and TDD](/notes/thd-and-ieee-519) has the full table.
+- **Try to meet the low-voltage limit.** Under 1 kV, each harmonic must stay within 5 % and the
+  THD within 8 %, so even two harmonics at the individual limit already use most of the THD
+  allowance.

@@ -1,0 +1,128 @@
+---
+/**
+ * Equal-incremental-cost dispatch of the four units on my SW5 sheet, with the
+ * commitment chosen either by trying every combination or by priority order
+ * (units 1…n only, as my newest script does).
+ */
+import Explorer from './Explorer.astro';
+import Slider from './Slider.astro';
+import Select from './Select.astro';
+import Readout from './Readout.astro';
+import Plot from './Plot.astro';
+---
+
+<Explorer
+  widget="economic-dispatch"
+  title="Economic dispatch at equal incremental cost"
+  lead="Every running unit is loaded until its incremental cost equals the system's λ, unless a limit stops it first. Move the demand and watch λ climb the four cost lines."
+  note="Unit data from the sheet for my software experiment 5: Pmin 1 MW and Pmax 12 MW for every unit, α = 0. The dispatch and costs are computed in your browser. My own run's output was not saved, so there is nothing of mine to compare against yet."
+>
+  <Fragment slot="controls">
+    <Slider param="demand" label="Demand" min={1} max={48} step={0.5} value={40} digits={1} unit="MW" />
+    <Select
+      wide
+      param="commit"
+      label="Which units run"
+      value="best"
+      options={[
+        { value: 'best', label: 'Cheapest combination (every one tried)' },
+        { value: 'priority', label: 'Priority order: best of units 1…n' },
+        { value: 'all', label: 'All four' },
+      ]}
+    />
+  </Fragment>
+  <Fragment slot="readouts">
+    <Readout name="lambda" label="System λ" />
+    <Readout name="cost" label="Total cost" />
+    <Readout name="units" label="Units running" />
+    <Readout name="state" label="Dispatch" status />
+  </Fragment>
+  <Plot role="plot" label="Incremental cost against output for each unit, with the system lambda" caption="Each line is one unit's incremental cost β + 2γP across its 1–12 MW range. Dots mark the dispatch. A unit held at a limit sits off the λ line." />
+</Explorer>
+
+<script>
+  import { mountAll, bindControls, setReadout, setStatus, part } from '../../lib/interactive/controls';
+  import { renderLinePlot, renderLegend, renderTable } from '../../lib/interactive/plot';
+  import { dispatch, bestCommitment, unitIC, unitCost, SW5_UNITS, type Unit } from '../../lib/interactive/models';
+
+  type Plan = { on: boolean[]; lambda: number; p: number[]; cost: number } | null;
+
+  function plan(mode: string, demand: number): Plan {
+    const u = SW5_UNITS;
+    if (mode === 'all') {
+      const r = dispatch(u, demand);
+      return r && { on: u.map(() => true), lambda: r.lambda, p: r.p, cost: r.cost };
+    }
+    if (mode === 'priority') {
+      let best: Plan = null;
+      for (let n = 1; n <= u.length; n++) {
+        const r = dispatch(u.slice(0, n), demand);
+        if (r && (!best || r.cost < best.cost)) best = { on: u.map((_, i) => i < n), lambda: r.lambda, p: u.map((_, i) => (i < n ? r.p[i] : 0)), cost: r.cost };
+      }
+      return best;
+    }
+    const b = bestCommitment(u, demand);
+    if (!b) return null;
+    const on = u.map((_, i) => Boolean(b.mask & (1 << i)));
+    let k = 0;
+    return { on, lambda: b.lambda, p: on.map((o) => (o ? b.p[k++] : 0)), cost: b.cost };
+  }
+
+  const atLimit = (u: Unit, p: number) => (p <= u.pmin + 1e-6 ? 'at Pmin' : p >= u.pmax - 1e-6 ? 'at Pmax' : 'at λ');
+
+  mountAll('[data-widget="economic-dispatch"]', (root) => {
+    bindControls(root, (p) => {
+      const demand = Number(p.demand);
+      const r = plan(String(p.commit), demand);
+      const series = SW5_UNITS.map((u, i) => ({
+        name: `${u.name}: ${u.beta} + 2×${u.gamma}P`,
+        slot: (i + 1) as 1 | 2 | 3 | 4,
+        dashed: r ? !r.on[i] : false,
+        points: Array.from({ length: 23 }, (_, k) => {
+          const P = u.pmin + ((u.pmax - u.pmin) * k) / 22;
+          return [P, unitIC(u, P)] as [number, number];
+        }),
+      }));
+      renderLegend(part(root, 'plot-legend'), series);
+
+      if (!r) {
+        setStatus(root, 'state', 'bad', 'Outside the units’ range');
+        for (const k of ['lambda', 'cost', 'units']) setReadout(root, k, '—');
+      } else {
+        setStatus(root, 'state', 'good', 'Feasible');
+        setReadout(root, 'lambda', `${r.lambda.toFixed(3)} Rs./MWh`);
+        setReadout(root, 'cost', `${r.cost.toFixed(2)} Rs.`);
+        setReadout(root, 'units', r.on.map((o, i) => (o ? String(i + 1) : '')).filter(Boolean).join(' + '));
+      }
+
+      renderLinePlot(
+        part<SVGSVGElement>(root, 'plot'),
+        series,
+        {
+          xLabel: 'Unit output P (MW)',
+          yLabel: 'Incremental cost (Rs./MWh)',
+          xDomain: [0, 13],
+          yDomain: [20, 65],
+          refLines: r ? [{ axis: 'y', value: r.lambda, label: `λ = ${r.lambda.toFixed(2)}`, labelAt: 'start' }] : [],
+          markers: r
+            ? SW5_UNITS.flatMap((u, i) => (r.on[i] ? [{ x: r.p[i], y: unitIC(u, r.p[i]), slot: (i + 1) as 1 | 2 | 3 | 4, label: `U${i + 1}` }] : []))
+            : [],
+          hover: 'nearest',
+          formatX: (v) => `${v.toFixed(2)} MW`,
+          formatY: (v) => `${v.toFixed(2)} Rs./MWh`,
+        },
+        part(root, 'plot-tip'),
+      );
+
+      renderTable(
+        part(root, 'table'),
+        ['Unit', 'Running', 'P (MW)', 'Incremental cost (Rs./MWh)', 'Where', 'Cost (Rs.)'],
+        SW5_UNITS.map((u, i) =>
+          r && r.on[i]
+            ? [u.name, 'yes', r.p[i].toFixed(3), unitIC(u, r.p[i]).toFixed(3), atLimit(u, r.p[i]), unitCost(u, r.p[i]).toFixed(2)]
+            : [u.name, 'no', '0', '—', '—', '0'],
+        ),
+      );
+    });
+  });
+</script>

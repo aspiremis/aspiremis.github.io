@@ -1,0 +1,93 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import type { GetStaticPaths } from 'astro';
+
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Badge from '../../components/Badge.astro';
+import Callout from '../../components/learning/Callout.astro';
+import KeyIdea from '../../components/learning/KeyIdea.astro';
+import Quiz from '../../components/learning/Quiz.astro';
+import { WIDGETS } from '../../components/interactive/registry';
+import { isPublished } from '../../lib/utils';
+
+interface Props {
+  page: CollectionEntry<'interactive'>;
+  all: CollectionEntry<'interactive'>[];
+}
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const pages = await getCollection('interactive', isPublished);
+  return pages.map((page) => ({ params: { slug: page.id }, props: { page, all: pages } }));
+};
+
+const { page, all } = Astro.props;
+const { Content, headings } = await render(page);
+const components = { Callout, KeyIdea, Quiz, ...WIDGETS };
+
+const GROUP = { lab: 'From my labs', project: 'From my projects', concept: 'Concept' } as const;
+const siblings = all
+  .filter((p) => p.id !== page.id && p.data.group === page.data.group)
+  .sort((a, b) => a.data.order - b.data.order)
+  .slice(0, 4);
+---
+
+<ArticleLayout
+  title={page.data.title}
+  description={page.data.description}
+  eyebrow={`Interactive · ${GROUP[page.data.group]}`}
+  date={page.data.date}
+  updated={page.data.updated}
+  tags={page.data.tags}
+  headings={headings}
+  body={page.body ?? ''}
+  showReadingTime={false}
+>
+  <Fragment slot="meta">
+    {
+      (page.data.courses.length > 0 || page.data.related.length > 0) && (
+        <div class="mt-5 flex flex-wrap items-center gap-2">
+          {page.data.courses.map((code) => (
+            <Badge tone="accent">{code}</Badge>
+          ))}
+          {page.data.related.map((r) => (
+            <a href={r.href} class="rounded-full border border-line px-3 py-1 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg">
+              {r.label} →
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </Fragment>
+
+  <Content components={components} />
+
+  <Fragment slot="footer">
+    <div class="mx-auto mt-20 max-w-(--container-prose)">
+      {
+        siblings.length > 0 && (
+          <section class="border-t border-line pt-10" aria-labelledby="more-heading">
+            <h2 id="more-heading" class="text-h3 font-semibold text-fg">More explorers</h2>
+            <ul class="mt-5 grid gap-3 sm:grid-cols-2">
+              {siblings.map((s) => (
+                <li>
+                  <a href={`/interactive/${s.id}`} class="block rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+                    <p class="text-sm font-semibold text-fg">{s.data.title}</p>
+                    <p class="mt-1 text-xs leading-relaxed text-muted">{s.data.description}</p>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
+      <div class="mt-12 border-t border-line pt-10">
+        <a
+          href="/interactive"
+          class="inline-flex h-10 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-surface-hover"
+        >
+          ← All explorers
+        </a>
+      </div>
+    </div>
+  </Fragment>
+</ArticleLayout>

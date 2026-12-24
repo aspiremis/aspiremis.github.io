@@ -1,0 +1,60 @@
+---
+title: The P–V nose curve
+description: The voltage-stability limit of a two-bus line, drawn against the 25 readings I took on the transmission-line trainer, with the shunt capacitance that explains why my measured peak beat E²/2X.
+group: lab
+courses: ['EE6P056']
+related:
+  - { label: 'Lab: voltage regulation and P–V curve', href: '/lab/psao/voltage-regulation-and-pv-curve' }
+  - { label: 'Load flow, three ways', href: '/interactive/load-flow' }
+order: 1
+date: 2026-12-24
+tags: ['voltage-stability', 'pv-curve', 'transmission-line', 'ferranti']
+---
+
+In [Experiment 1](/lab/psao/voltage-regulation-and-pv-curve) I stepped a resistive load down
+from 9600 Ω to 343 Ω on one phase of the line trainer and logged the receiving-end voltage and
+power at each step. The readings trace the upper half of a nose curve, round the tip and
+start down the other side.
+
+For a lossless line of reactance $X$ fed from a stiff source $E$, a load $P + jQ$ can only be
+supplied at a receiving voltage $V$ that satisfies
+
+$$
+V^4 + V^2\left(2QX - E^2\right) + X^2\left(P^2 + Q^2\right) = 0 .
+$$
+
+That is a quadratic in $V^2$, so each load has two voltages until the discriminant reaches
+zero. At unity power factor the tip of the nose is at $P_{\max} = E^2/2X$ and $V = E/\sqrt2$.
+
+<PVCurve />
+
+## What the model says about my readings
+
+- **The plain series-reactance model undershoots.** With $E$ = 220 V and $X_L$ = 400 Ω it
+  peaks at 60.50 W. My largest reading was 62.21 W, so the line delivered *more* than the
+  textbook limit.
+- **The trainer's line has shunt capacitance, and that raises the limit.** A capacitor at
+  the receiving end turns the source into a higher-voltage Thevenin source behind a larger
+  reactance. With the report's assumed $X_C$ = 3600 Ω, the model peaks at 68.06 W at
+  175.0 V and predicts a no-load voltage of 247.5 V.
+- **My no-load reading pins $X_C$ down better.** I measured 242.6 V at the far end for
+  221.6 V at the source, a 9.48 % Ferranti rise. In this model that rise implies
+  $X_C \approx$ 4621 Ω, not 3600 Ω. With that value the peak is 66.23 W at 170.3 V.
+- **The rest of the gap is most likely resistance.** Even with 4621 Ω the model sits about
+  4 W above my peak. The line's winding resistance absorbs power that a lossless model
+  ignores, and the report already blamed that resistance for the 3.6 % gap between my
+  resistive-load reading and the simple model in Part (a). I have not measured it, so this
+  stays an explanation, not a result.
+
+The numbers in this list are what the explorer computes at the settings named. The
+"$X_C$ implied by my no-load rise" readout gives 4621 Ω; drag the $X_C$ slider to 4600 Ω,
+its nearest step, to see that case.
+
+## What to try
+
+- **Turn the power factor to 0.9 lagging.** With the shunt capacitance in, the nose falls to
+  42.66 W at 146.0 V. Reactive power drawn through the line costs real-power capacity.
+- **Then switch to 0.9 leading.** The nose climbs to 108.59 W at 233.0 V. Leading load
+  supports the voltage, which is why shunt compensation is used to push the limit out.
+- **Switch to "series reactance only" and halve $X_L$.** The limit doubles: $P_{\max}$ is
+  inversely proportional to $X$.
