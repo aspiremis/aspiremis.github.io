@@ -15,10 +15,10 @@ tags: ['matlab', 'project', 'distribution', 'hosting-capacity', 'bfs']
 ---
 
 This project is **Lab Experiment 4** with the rigour the lab sheet doesn't have room
-for, and it covers most of **EE6L017**'s load flow module.
+for, and it covers most of **EE6L062**'s load flow module.
 
-It's also the direct MATLAB ancestor of the PV hosting-capacity work you're scoping for
-your thesis — the same study, in the language your coursework uses.
+It ends in a small PV hosting-capacity study — a common thesis direction in
+distribution systems, done here in the language your coursework uses.
 
 ## The test system
 
@@ -182,7 +182,7 @@ is incomplete.
 
 ## Stage 4 — DG hosting study
 
-Now the study your thesis direction actually needs.
+Now the study the solver was built for.
 
 <CodeFile name="stage4_hosting.m">
 ```matlab
@@ -270,8 +270,8 @@ end
   headroom; what runs out is voltage margin, because $\Delta V \approx (RP + XQ)/V$ and
   $R$ is not small on a distribution feeder.
 
-  That is the same conclusion your hosting-capacity project reaches, now reproducible in
-  code you wrote from first principles.
+  That is the conclusion stochastic hosting-capacity studies in the literature
+  commonly reach, now reproducible in code you wrote from first principles.
 </Callout>
 
 ## Extend it
@@ -342,7 +342,7 @@ end
 
     **Reconfigure.** Closing a tie usually accompanies opening another branch, keeping
     the network radial in a different shape. That is exactly the distribution
-    *reconfiguration* problem in EE6L017's fourth module — search over which switches
+    *reconfiguration* problem in EE6L062's fourth module — search over which switches
     are open to minimise losses, subject to staying radial.
 
     ```matlab
@@ -354,8 +354,7 @@ end
 
     **Compensation.** Genuinely solve the meshed network: break the loop, solve radially,
     inject a compensating current at the break, iterate until the loop voltage constraint
-    is satisfied. That is Shirmohammadi's method — the paper already in your
-    [research notes](/research).
+    is satisfied. That is Shirmohammadi's method (1988).
 
     Reconfiguration is the more useful exercise, and it is a small combinatorial search
     you could run with the optimisation lesson's tools.
@@ -369,8 +368,7 @@ end
 - A Monte Carlo DG hosting study reporting a curve rather than a number
 - Publication-quality figures of the voltage profile and hosting capacity
 
-That covers **Lab Experiment 4** entirely, most of EE6L017's load flow module, and it is
-the MATLAB counterpart of the Python hosting-capacity toolkit on your projects page.
+That covers **Lab Experiment 4** entirely and most of EE6L062's load flow module.
 
 <KeyIdea>
   The distribution equivalent of the capstone: a solver that is **validated before it is
@@ -384,4 +382,3 @@ the MATLAB counterpart of the Python hosting-capacity toolkit on your projects p
 - Baran & Wu (1989), *Network reconfiguration in distribution systems for loss reduction
   and load balancing* — the origin of this test feeder
 - Kersting, Chapter 10
-- Your own [post on hosting capacity](/blog/hosting-capacity-is-not-a-number)

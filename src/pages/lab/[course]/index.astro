@@ -161,10 +161,12 @@ const allIds = tree.parts.flatMap((p) => p.experiments.map((e) => e.id));
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-line font-mono text-[15px] text-subtle"
                     aria-hidden="true"
                   >
-                    {part.experiments.length + i + 1}
+                    {part.missing[i] ?? part.experiments.length + i + 1}
                   </span>
                   <span class="min-w-0 flex-1 self-center">
-                    <span class="block text-[15px] text-muted">Not yet written</span>
+                    <span class="block text-[15px] text-muted">
+                      {part.status === 'completed' ? 'Not written up' : 'Not yet written'}
+                    </span>
                     <span class="mt-1 block text-[13px] leading-relaxed text-subtle">
                       {part.timing}
                     </span>
@@ -178,9 +180,9 @@ const allIds = tree.parts.flatMap((p) => p.experiments.map((e) => e.id));
     }
 
     <p class="mt-14 max-w-(--container-prose) text-[13px] leading-relaxed text-subtle">
-      Every experiment page is written before the session, not after it. The status on each
-      card says whether it has been performed yet — and no observation table on this site
-      contains a number I did not measure myself.
+      Experiment pages start as preparation written before the session. The status on each
+      card says whether it has since been performed and written up — and no observation or
+      results table on this site contains a number I did not measure or compute myself.
     </p>
   </div>
 </BaseLayout>

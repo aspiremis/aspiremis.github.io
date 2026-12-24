@@ -18,7 +18,7 @@ Every load flow so far has assumed **constant power**: a 500 kW load draws 500 k
 whatever the voltage. That's convenient, it is what the P and Q columns of a case file
 imply, and it is not true of most real loads.
 
-**EE6L017** gives this its own module, and the reason is that the choice materially
+**EE6L062** gives this its own module, and the reason is that the choice materially
 changes your answer.
 
 ## What actually happens when voltage drops
@@ -163,7 +163,7 @@ naturally converges to the self-consistent operating point.
 
 ## Estimating coefficients from measurements
 
-**EE6L017** asks for load parameter estimation from real data. It's a least-squares fit
+**EE6L062** asks for load parameter estimation from real data. It's a least-squares fit
 — the linear-systems lesson applied.
 
 <CodeFile name="fit_zip.m">

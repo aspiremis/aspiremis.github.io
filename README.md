@@ -105,18 +105,18 @@ having the field. Link between notes with `[[note-filename]]`.
 
 ### A project
 
-`src/content/projects/my-project.md`. The body should follow the case-study
-structure the existing three use: Overview, Problem statement, Architecture,
-Implementation, Results, Future improvements.
+`src/content/projects/my-project.md`. Write up work that exists, with the numbers
+it produced: overview, the problem, method, results, and what comes next. If another
+person contributed, say so on the page.
 
 ```yaml
-title: PV Hosting Capacity Toolkit
+title: Load Flow Solvers in MATLAB
 summary: One or two sentences for the card.
-date: 2026-07-20
-status: active            # active | completed | planned
-tech: ['Python', 'OpenDSS']
-tags: ['hosting-capacity']
-github: https://github.com/aspiremis/pv-hosting-capacity
+date: 2026-09-30
+status: completed         # active | completed | planned
+tech: ['MATLAB']
+tags: ['load-flow']
+# github: https://github.com/aspiremis/<repo>   # only once the repo exists
 featured: true
 order: 2                  # lower sorts first
 ```
@@ -127,9 +127,9 @@ order: 2                  # lower sorts first
 in frontmatter so they can be rendered as tables and counted; the body holds the
 reflection that makes the page worth reading.
 
-⚠️ **The course codes in Semesters 1–4 are placeholders.** Replace `EE6101`,
-`EE6103` and the rest with your actual codes, credits and instructors as you get
-them.
+Course codes and credits follow the Semester 1 grade record and the department
+curriculum (EE6L061, EE6L062, EE6P056, …). Semester 2 is a draft until
+registration; Semesters 3–4 are thesis only.
 
 ### A Learning Hub lesson
 

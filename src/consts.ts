@@ -26,7 +26,7 @@ export const PROFILE = {
   startedAt: '2026-07',
   /** Rolling "what I'm on right now" line, surfaced on the home hero. */
   currentFocus:
-    'Learning MATLAB properly from first principles, and scoping a load-flow solver I want to write from scratch rather than call.',
+    'Semester 1 is done. Semester 2 starts in January 2027: power system protection, stability and control, and the computer-methods and energy-systems labs.',
 } as const;
 
 export const SOCIALS = [

@@ -2,29 +2,71 @@
   {
     "id": "psao",
     "title": "Power System Analysis & Operation Laboratory",
-    "code": "EE6P004",
+    "code": "EE6P056",
     "semester": 1,
-    "tagline": "First semester · hardware and simulation",
-    "description": "Ten experiments in two halves. Five on live hardware — transmission line trainers, protection relays, induction motors — run before the mid-semester exam, then five MATLAB simulation experiments after it. The hardware half is where I meet a laboratory bench for the first time.",
+    "tagline": "Semester 1 · hardware and simulation · completed",
+    "description": "Ten experiments in two halves: five on live hardware, then five MATLAB simulation experiments. This is where I met a laboratory bench for the first time. The pages for experiments I performed carry the date and my own readings; the rest say what is missing.",
     "icon": "bench",
     "order": 1,
-    "status": "active",
+    "status": "completed",
     "parts": [
       {
         "id": "hardware",
         "title": "Hardware Experiments",
         "timing": "Before mid-semester",
         "count": 5,
-        "status": "active",
-        "description": "Five experiments on energised equipment. Voltage regulation and the PV curve of a transmission line model, overcurrent protection of an induction motor, the Ferranti effect and shunt compensation on an HVAC line, the four protection relays, and ZIP load characteristics."
+        "status": "completed",
+        "description": "Experiments on energised equipment: voltage regulation and the P–V curve of a transmission line model (1), overcurrent protection of an induction motor (2), numerical over/under-voltage and over/under-frequency relays (4), and the ZIP load model on a programmable electronic load (5)."
       },
       {
         "id": "software",
         "title": "MATLAB Simulation Experiments",
         "timing": "After mid-semester",
         "count": 5,
+        "status": "completed",
+        "description": "Simulation experiments in MATLAB: full-cycle Fourier phasor estimation (1), Newton-Raphson load flow on 3- to 68-bus systems (2), weighted least-squares state estimation (4), and unit commitment by dynamic programming with economic dispatch (5)."
+      }
+    ]
+  },
+  {
+    "id": "energy-systems",
+    "title": "Energy Systems Laboratory",
+    "code": "EE6P002",
+    "semester": 2,
+    "tagline": "Semester 2 · simulation and hardware · upcoming",
+    "description": "PV cells and arrays, DC-DC converters, MPPT, fuel cells, a DFIG wind system and a PV microgrid: four simulation studies in MATLAB/Simulink and six hardware experiments. The list below is the department curriculum's; the sheet issued in the lab may differ, and these pages will follow the sheet.",
+    "icon": "supply",
+    "order": 2,
+    "status": "upcoming",
+    "parts": [
+      {
+        "id": "experiments",
+        "title": "Experiments",
+        "timing": "Spring 2027",
+        "count": 10,
         "status": "upcoming",
-        "description": "Five simulation experiments taken up after the mid-semester exam. These pages will be written once the experiment list is issued — the slots below are placeholders so the shape of the course is visible now rather than appearing later."
+        "description": "Per the curriculum: (1) PV cell equivalent model and I-V/P-V characteristics; (2) PV array under non-uniform conditions; (3) DC-DC converters for a PV system; (4) MPPT algorithms; (5) fuel cell characteristics; (6) PV array I-V/P-V under uniform and partial shading; (7) MPPT with a DC load; (8) MPPT with an AC load; (9) power flow in a Type 3 (DFIG) wind system; (10) a PV-based microgrid. 1–4 are simulation, 5–10 hardware."
+      }
+    ]
+  },
+  {
+    "id": "computer-methods",
+    "title": "Computer Methods in Power System Laboratory",
+    "code": "EE6P057",
+    "semester": 2,
+    "tagline": "Semester 2 · computation · upcoming",
+    "description": "The computational side of the degree: network matrices, sparse methods, load flow, state estimation, contingency analysis, forecasting, short circuit and AI/ML, all implemented rather than called. The list below is the department curriculum's; the sheet issued in the lab may differ, and these pages will follow the sheet.",
+    "icon": "analyzer",
+    "order": 3,
+    "status": "upcoming",
+    "parts": [
+      {
+        "id": "experiments",
+        "title": "Experiments",
+        "timing": "Spring 2027",
+        "count": 10,
+        "status": "upcoming",
+        "description": "Per the curriculum: (1) Ybus and Zbus; (2) Gauss-Seidel load flow; (3) sparse matrix methods for load flow; (4) Newton-Raphson in polar and rectangular coordinates; (5) fast decoupled and DC load flow; (6) state estimation and bad-data detection; (7) contingency analysis with linear sensitivity factors; (8) load forecasting; (9) short-circuit studies in phase and sequence domains; (10) data analytics and AI/ML in power systems."
       }
     ]
   }

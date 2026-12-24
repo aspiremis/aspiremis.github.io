@@ -288,14 +288,14 @@ const LAB_ICONS = [
   'wave',
 ] as const;
 
-const labStatus = z.enum(['active', 'upcoming', 'planned']);
+const labStatus = z.enum(['active', 'completed', 'upcoming', 'planned']);
 
 const labCourses = defineCollection({
   loader: file('./src/content/lab-courses.json'),
   schema: z.object({
     id: z.string(),
     title: z.string(),
-    /** The course code on the registration slip, e.g. EE6P004. */
+    /** The course code on the registration slip, e.g. EE6P056. */
     code: z.string().optional(),
     semester: z.number().int().positive().optional(),
     tagline: z.string(),

@@ -86,7 +86,7 @@
     "order": 7,
     "project": {
       "title": "Radial feeder analyser",
-      "description": "A backward-forward sweep solver with ZIP load models, validated on the IEEE 33-bus feeder, then extended into a Monte Carlo DG placement study. Covers Lab Experiment 4 and most of EE6L017's load flow module.",
+      "description": "A backward-forward sweep solver with ZIP load models, validated on the IEEE 33-bus feeder, then extended into a Monte Carlo DG placement study. Covers Lab Experiment 4 and most of EE6L062's load flow module.",
       "capstone": false
     }
   },

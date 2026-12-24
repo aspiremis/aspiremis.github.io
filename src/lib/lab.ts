@@ -26,11 +26,17 @@ export interface CoursePart {
   title: string;
   timing: string;
   count: number;
-  status: 'active' | 'upcoming' | 'planned';
+  status: 'active' | 'completed' | 'upcoming' | 'planned';
   description: string;
   experiments: Experiment[];
   /** count minus what's written — how many cards render as empty slots. */
   pending: number;
+  /**
+   * The sheet numbers with no page, in order. Slots are labelled with these
+   * rather than counted on from the last written page, so a gap (Experiment 3
+   * missing between 2 and 4) shows as 3, not as 5.
+   */
+  missing: number[];
 }
 
 export interface CourseTree {
@@ -108,10 +114,15 @@ export async function getCourseTree(courseId: string): Promise<CourseTree | null
 
   const parts: CoursePart[] = course.data.parts.map((part) => {
     const own = experiments.filter((e) => e.data.part === part.id);
+    const written = new Set(own.map((e) => e.data.number));
+    const missing = Array.from({ length: part.count }, (_, i) => i + 1).filter(
+      (n) => !written.has(n),
+    );
     return {
       ...part,
       experiments: own,
       pending: Math.max(0, part.count - own.length),
+      missing,
     };
   });
 
@@ -220,6 +231,7 @@ export const EXPERIMENT_STATUS = {
 
 export const PART_STATUS = {
   active: { label: 'In progress', tone: 'text-accent' },
+  completed: { label: 'Completed', tone: 'text-subtle' },
   upcoming: { label: 'After mid-semester', tone: 'text-subtle' },
   planned: { label: 'Planned', tone: 'text-subtle' },
 } as const;

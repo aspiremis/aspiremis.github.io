@@ -17,7 +17,7 @@ tags: ['matlab', 'load-flow', 'distribution', 'backward-forward-sweep']
 The Hub has told you six times that distribution networks need their own solver. This
 is that solver.
 
-It is also the one your **EE6L017** spends 25 hours on and **Lab Experiment 4** asks
+It is also the one your **EE6L062** spends 25 hours on and **Lab Experiment 4** asks
 you to implement — so it is worth doing properly rather than reading about.
 
 ## Why a different method exists
@@ -366,9 +366,8 @@ in 4–8 iterations regardless of whether there are 30 buses or 3000.
     agreeing with itself.
 
     Now raise the R/X ratio of every branch and try fast decoupled as well. BFS will be
-    unmoved; fast decoupled will degrade sharply. That is the experiment behind your
-    [post on fast decoupled load flow](/blog/why-fast-decoupled-load-flow-fails-on-distribution-feeders),
-    now runnable in code you wrote.
+    unmoved; fast decoupled will degrade sharply, because its decoupling assumes
+    $X \gg R$ — now demonstrable in code you wrote.
   </Solution>
 </Exercise>
 
@@ -417,7 +416,6 @@ in 4–8 iterations regardless of whether there are 30 buses or 3000.
 ## Further reading
 
 - Kersting, *Distribution System Modeling and Analysis*, Chapter 10
-- Shirmohammadi et al., 1988 — the compensation method for weakly meshed networks;
-  your [paper note](/research) on it is already on this site
+- Shirmohammadi et al., 1988 — the compensation method for weakly meshed networks
 - Next: **load models** — why constant-power loads are the hardest case, and what ZIP
   does about it

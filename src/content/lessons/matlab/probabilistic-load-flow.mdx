@@ -18,8 +18,8 @@ A deterministic load flow answers "what happens at *this* operating point?" Plan
 questions are almost never that. They are "how often is the voltage out of limits?" or
 "what is the chance this feeder cannot take the new connection?"
 
-**EE6L017** covers this, and it is also the method behind the hosting-capacity work
-you're scoping.
+**EE6L062** covers this, and it is also the standard method behind stochastic
+hosting-capacity studies.
 
 ## The idea
 
@@ -226,7 +226,7 @@ Monte Carlo is not the only method, and for a first-pass screen it can be overki
 />
 
 <Callout type="engineering">
-  This is exactly the gap your hosting-capacity project identified. A worst-case
+  This is the gap a snapshot hosting-capacity study leaves open. A worst-case
   snapshot — peak PV, minimum load — says *the worst hour is bad*. A probabilistic
   study says *violations occur in 0.3% of hours*, which is a far more actionable
   statement for someone deciding whether to approve a connection.
@@ -352,6 +352,4 @@ Monte Carlo is not the only method, and for a first-pass screen it can be overki
 
 ## Further reading
 
-- Your own [post on hosting capacity](/blog/hosting-capacity-is-not-a-number), which
-  makes the same argument
 - Next: **phasor estimation** — the algorithm inside every numerical relay
