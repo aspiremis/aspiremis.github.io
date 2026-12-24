@@ -17,7 +17,7 @@ const publications = await getCollection('publications');
 const INTERESTS = [
   {
     title: 'Renewable integration in distribution networks',
-    body: 'Hosting capacity, voltage rise and the operational limits that decide how much distributed PV a feeder can actually take. My current work sits here, and I expect my thesis to as well.',
+    body: 'Hosting capacity, voltage rise and the operational limits that decide how much distributed PV a feeder can actually take. One of the directions I am weighing for the thesis.',
     questions: [
       'How conservative is worst-case snapshot analysis compared with full time-series simulation?',
       'How much does inverter volt-var control move the answer, relative to modelling detail?',
@@ -43,12 +43,12 @@ const INTERESTS = [
 
 const FUTURE_WORK = [
   {
-    title: 'Quasi-static time series hosting capacity',
-    body: 'Move from worst-case snapshots to a full year at hourly or sub-hourly resolution, and quantify the conservatism the snapshot introduces.',
+    title: 'Hosting capacity beyond the worst-case snapshot',
+    body: 'A full year at hourly or sub-hourly resolution instead of one worst-case hour, quantifying how conservative the snapshot is.',
   },
   {
     title: 'Hosting capacity on real Indian feeders',
-    body: 'The IEEE test feeders are a starting point, not an endpoint. Indian distribution networks differ in topology, loading and phase balance in ways that likely matter.',
+    body: 'IEEE test feeders are where a study starts, not where it should end. Indian distribution networks differ in topology, loading and phase balance in ways that likely matter.',
   },
   {
     title: 'Probabilistic forecasting for distribution planning',
@@ -69,7 +69,7 @@ const FUTURE_WORK = [
   <PageHeader
     eyebrow="Research"
     title="What I'm working towards"
-    lead="I'm early — one semester in, with no publications yet. What I do have is a set of questions I keep returning to, and a reading list that is starting to point somewhere. This page tracks both honestly."
+    lead="I'm early — one semester in, with no publications yet. What I do have is a set of questions I keep returning to. This page tracks them, and the reading that starts with the Thesis Part-1 survey in Semester 2."
   />
 
   <div class="mx-auto max-w-(--container-page) space-y-24 px-5 pb-16 sm:px-8">
@@ -155,6 +155,15 @@ const FUTURE_WORK = [
       />
 
       <div class="mt-10 space-y-4">
+        {
+          papers.length === 0 && (
+            <EmptyState
+              icon="document"
+              title="No papers logged yet"
+              description="The Thesis Part-1 literature survey starts in Semester 2. Papers will be logged here as they are read."
+            />
+          )
+        }
         {
           papers.map((paper) => (
             <article class="reveal rounded-card border border-line bg-surface p-6">

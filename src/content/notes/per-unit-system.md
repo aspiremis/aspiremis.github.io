@@ -3,7 +3,8 @@ title: Why Per-Unit Actually Helps
 description: >-
   Not just "it makes numbers smaller" — per-unit makes transformer turns ratios
   disappear from the network model, which is the real payoff.
-date: 2026-07-08
+date: 2026-07-31
+updated: 2026-12-24
 topic: power-systems
 tags: ['per-unit', 'fundamentals', 'transformers']
 status: evergreen
@@ -50,8 +51,8 @@ Z_{\text{pu,new}} = Z_{\text{pu,old}} \times
 \left(\frac{V_{\text{base,old}}}{V_{\text{base,new}}}\right)^2
 $$
 
-The voltage term is squared and the power term is not. That asymmetry is where I
-make mistakes when working quickly, so it's worth stating explicitly: impedance
+The voltage term is squared and the power term is not. That asymmetry is an easy
+place to slip when working quickly, so it's worth stating explicitly: impedance
 scales as $V^2/S$, and the conversion factor inherits that shape exactly.
 
 ## The catch nobody mentions early
@@ -65,5 +66,4 @@ so they cannot be made to disappear, and shouldn't be.
 ## Related
 
 - [[ybus-construction]] — where the per-unit impedances end up
-- Three-phase vs. single-phase base conventions still catch me out; worth its own
-  note
+- Three-phase vs. single-phase base conventions — worth a note of their own

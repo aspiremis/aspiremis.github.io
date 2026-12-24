@@ -3,8 +3,8 @@ title: Building the Y-bus Without Thinking Hard
 description: >-
   The admittance matrix has a mechanical construction rule and a sparsity
   structure that mirrors the network graph exactly. Both are worth internalising.
-date: 2026-07-10
-updated: 2026-07-21
+date: 2026-07-31
+updated: 2026-12-24
 topic: power-systems
 tags: ['ybus', 'load-flow', 'sparse-matrices', 'fundamentals']
 status: evergreen
@@ -70,9 +70,8 @@ the matrix is extremely sparse — under 1% populated on a 300-bus system.
 
 This isn't a memory footnote. It's why load flow scales at all. A dense
 factorisation is $O(N^3)$; a sparse one with good ordering is closer to $O(N^{1.4})$
-on power-system topologies. My first implementation built the matrix dense and
-converted it afterwards, which discarded the entire advantage at the one moment it
-mattered.
+on power-system topologies. Building the matrix dense and converting it afterwards
+discards the entire advantage at the one moment it matters.
 
 ## Quick checks
 

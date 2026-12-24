@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SectionHeader from '../components/SectionHeader.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import PostCard from '../components/PostCard.astro';
+import NoteCard from '../components/NoteCard.astro';
 import Badge from '../components/Badge.astro';
 import GitHubCalendar from '../components/GitHubCalendar.astro';
 import RepoList from '../components/RepoList.astro';
@@ -26,8 +27,16 @@ const learning = (await getCollection('learning'))
   .filter((l) => l.data.status === 'in-progress' || l.data.status === 'consolidating')
   .slice(0, 4);
 
-const notes = await getCollection('notes', isPublished);
-const papers = await getCollection('papers');
+const notes = (await getCollection('notes', isPublished)).sort(byDateDesc);
+const lessons = await getCollection('lessons', ({ data }) => !data.draft);
+const experiments = await getCollection('experiments', ({ data }) => !data.draft);
+
+// Every entry in a track that is actually written, for the "Learning now"
+// fallback below when there are no self-assessed topics to show.
+const tracks = (await getCollection('tracks'))
+  .filter((t) => t.data.status === 'active')
+  .sort((a, b) => a.data.order - b.data.order)
+  .map((t) => ({ track: t, count: lessons.filter((l) => l.data.track === t.id).length }));
 
 const RESEARCH_INTERESTS = [
   {
@@ -48,12 +57,18 @@ const RESEARCH_INTERESTS = [
   },
 ];
 
+// Counts of things that exist. A zero is dropped rather than shown, so the row
+// never advertises an empty section.
 const stats = [
-  { value: String(projects.length + 0), label: 'Projects' },
-  { value: String(posts.length), label: 'Posts' },
-  { value: String(notes.length), label: 'Notes' },
-  { value: String(papers.length), label: 'Papers read' },
-];
+  { value: projects.length, label: 'Projects' },
+  { value: posts.length, label: 'Posts' },
+  { value: notes.length, label: 'Notes' },
+  { value: lessons.length, label: 'Lessons' },
+  { value: experiments.length, label: 'Lab experiments' },
+]
+  .filter((stat) => stat.value > 0)
+  .slice(0, 4)
+  .map((stat) => ({ ...stat, value: String(stat.value) }));
 ---
 
 <BaseLayout title={SITE.title} description={SITE.description}>
@@ -82,7 +97,7 @@ const stats = [
         </h1>
 
         <p class="mt-7 max-w-2xl text-lead text-muted">
-          I'm Shalini — a power systems engineer in the making, working on renewable
+          I'm Shalini — a power systems engineer in the making, interested in renewable
           integration, distribution networks and the software that makes both
           analysable. This site is my open engineering notebook rather than a
           résumé: what I'm building, what I'm reading, and what I got wrong on the
@@ -95,7 +110,7 @@ const stats = [
           href="/projects"
           class="inline-flex h-11 items-center rounded-lg bg-accent px-5 text-sm font-medium text-accent-contrast transition-colors hover:bg-accent-hover"
         >
-          See what I'm building
+          See the projects
         </a>
         <a
           href="/journey"
@@ -136,8 +151,8 @@ const stats = [
     <div class="reveal">
       <SectionHeader
         id="projects-heading"
-        title="What I'm building"
-        description="Each one exists because a course raised a question I couldn't answer by reading."
+        title="Projects"
+        description="Coursework projects, written up with the numbers they actually produced."
         href="/projects"
         linkLabel="All projects"
       />
@@ -247,25 +262,77 @@ const stats = [
   <section class="mx-auto max-w-(--container-page) px-5 py-20 sm:px-8">
     <div class="grid gap-16 lg:grid-cols-[1.4fr_1fr]">
       <div class="reveal" aria-labelledby="writing-heading">
-        <SectionHeader
-          id="writing-heading"
-          title="Latest writing"
-          description="Longer pieces, usually written the week something finally made sense."
-          href="/blog"
-          linkLabel="All posts"
-        />
-        <div class="mt-8">
-          {posts.map((post) => <PostCard post={post} />)}
-        </div>
+        {
+          posts.length > 0 ? (
+            <>
+              <SectionHeader
+                id="writing-heading"
+                title="Latest writing"
+                description="Longer pieces, usually written the week something finally made sense."
+                href="/blog"
+                linkLabel="All posts"
+              />
+              <div class="mt-8">
+                {posts.map((post) => <PostCard post={post} />)}
+              </div>
+            </>
+          ) : (
+            <>
+              <SectionHeader
+                id="writing-heading"
+                title="Latest notes"
+                description="Short technical notes on the methods behind the coursework."
+                href="/notes"
+                linkLabel="All notes"
+              />
+              <div class="mt-8 grid gap-4">
+                {notes.slice(0, 4).map((note) => <NoteCard note={note} />)}
+              </div>
+            </>
+          )
+        }
       </div>
 
       <div class="reveal" aria-labelledby="learning-heading" style="transition-delay:100ms">
         <SectionHeader
           id="learning-heading"
-          title="Learning now"
+          title={learning.length > 0 ? 'Learning now' : 'Learning Hub'}
           href="/learning"
-          linkLabel="All topics"
+          linkLabel={learning.length > 0 ? 'All topics' : 'Open the hub'}
         />
+
+        {
+          learning.length === 0 && (
+            <ul class="mt-8 space-y-3">
+              {tracks.map(({ track, count }) => (
+                <li>
+                  <a
+                    href={`/learning/${track.id}`}
+                    class="flex items-baseline justify-between gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong"
+                  >
+                    <span>
+                      <span class="block text-sm font-medium text-fg">{track.data.title}</span>
+                      <span class="mt-0.5 block text-xs text-subtle">{track.data.tagline}</span>
+                    </span>
+                    <span class="shrink-0 font-mono text-[11px] text-subtle">{count} lessons</span>
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a
+                  href="/lab"
+                  class="flex items-baseline justify-between gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong"
+                >
+                  <span>
+                    <span class="block text-sm font-medium text-fg">Laboratory Academy</span>
+                    <span class="mt-0.5 block text-xs text-subtle">Benches, instruments and experiments</span>
+                  </span>
+                  <span class="shrink-0 font-mono text-[11px] text-subtle">{experiments.length} experiments</span>
+                </a>
+              </li>
+            </ul>
+          )
+        }
 
         <ul class="mt-8 space-y-5">
           {
@@ -320,9 +387,6 @@ const stats = [
           “The grid is the largest machine humans have ever built, and it has to
           balance itself every single second.”
         </p>
-        <footer class="mt-5 text-sm text-subtle">
-          — the sentence that made me choose power systems
-        </footer>
       </blockquote>
 
       <div class="reveal mt-16 flex flex-col items-center gap-4 text-center">

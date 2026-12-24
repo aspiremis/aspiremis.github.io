@@ -181,6 +181,7 @@ const studying = (await getCollection('learning'))
     </section>
 
     {/* ------------------------------------------------------ Studying strip */}
+    {studying.length > 0 && (
     <section aria-labelledby="studying-heading">
       <SectionHeader
         id="studying-heading"
@@ -216,6 +217,7 @@ const studying = (await getCollection('learning'))
         }
       </ul>
     </section>
+    )}
 
     <ProgressPanel />
   </div>

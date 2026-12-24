@@ -13,5 +13,6 @@ language: none
 The MATLAB track covers *how* to call a solver. This one covers why it fails.
 
 Split out deliberately: conditioning and convergence are language-independent
-ideas, and learning them as MATLAB trivia rather than as mathematics is exactly
-how I ended up confused about fast decoupled load flow in my first month.
+ideas, and learning them as MATLAB trivia rather than as mathematics makes it hard
+to see why a method like fast decoupled load flow converges on one network and
+crawls on another.

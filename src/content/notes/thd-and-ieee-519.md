@@ -3,7 +3,8 @@ title: THD, TDD and What IEEE 519 Actually Limits
 description: >-
   IEEE 519 does not set a limit on current THD, which is the single most common
   misreading of the standard. It limits TDD, and the difference matters.
-date: 2026-07-18
+date: 2026-07-31
+updated: 2026-12-24
 topic: power-quality
 tags: ['harmonics', 'ieee-519', 'thd', 'power-quality', 'standards']
 status: growing
@@ -42,8 +43,8 @@ TDD fixes this by holding the denominator fixed at maximum demand. A load that i
 lightly loaded produces a low TDD, correctly reflecting that it is not stressing
 the system. **IEEE 519 sets current limits in terms of TDD, not THD.**
 
-I've seen "current THD must be under 5%" quoted in specifications often enough
-that I assumed it was in the standard. It isn't.
+"Current THD must be under 5%" is quoted in specifications often enough that it
+reads as if it were in the standard. It isn't.
 
 ## Voltage is a different story
 
@@ -87,4 +88,4 @@ argument in a compliance dispute.
 
 - Harmonic measurement practice — window length, and why a single snapshot is
   usually not enough
-- Filter design for harmonic mitigation, once I've done the lab work
+- Filter design for harmonic mitigation
