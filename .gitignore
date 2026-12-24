@@ -30,3 +30,7 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Prompt drafts used to scaffold the site. Kept locally, not published.
+lab-prompt.md
+promptmat.md
