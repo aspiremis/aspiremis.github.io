@@ -14,11 +14,9 @@ objectives:
   - Derive the PV curve from the two-bus power flow equations and explain the nose point
   - Distinguish a voltage limit from a thermal limit, and say which binds first
 instruments:
-  - digital-multimeter
   - transmission-line-trainer
-  - variac
   - rlc-load-bank
-  - power-analyzer
+  - three-phase-supply
 relatedLessons:
   - matlab/project-transmission-line
   - matlab/load-models
@@ -26,7 +24,8 @@ relatedLessons:
 prerequisites: []
 estimatedMinutes: 120
 difficulty: beginner
-status: prepared
+status: written-up
+updated: 2026-12-24
 hazards:
   - Live 415 V three-phase
   - Charged capacitors after switch-off
@@ -377,6 +376,11 @@ The topology is the same for both parts:
   the line model is unusually resistive — check the nameplate — or the load bank is not as
   purely resistive as labelled. The power analyser will tell you: check that the power
   factor really is close to unity.
+
+  **Measured — the prediction did not hold:** $E_R$ fell from 220.7 V to 185.4 V at
+  0.276 A, more steeply at each step, and most of that drop comes from the quadrature term
+  this approximation discards: the report's resistance-free model of the 400 Ω line,
+  $\sqrt{E_S^2 - (X_L I_L)^2}$, already predicts 192.4 V for that last step.
 </Expect>
 
 <Expect
@@ -411,54 +415,9 @@ The topology is the same for both parts:
   exploit deliberately in Experiment 3(b). Three experiments, one mechanism.
 </Expect>
 
-#### Observations
-
-<ObservationTable
-  title="A.1 — Resistive load"
-  index={{ label: 'Step', values: ['No load', '1', '2', '3', '4', '5', '6'] }}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'ΔV', unit: 'V', derived: true },
-    { label: 'VR', unit: '%', derived: true },
-  ]}
-  caption="Record V_S at every step, not just the first — a supply that sags under load will otherwise appear as a line effect."
-/>
-
-<ObservationTable
-  title="A.2 — Inductive load"
-  index={{ label: 'Step', values: ['No load', '1', '2', '3', '4', '5', '6'] }}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'ΔV', unit: 'V', derived: true },
-    { label: 'VR', unit: '%', derived: true },
-  ]}
-/>
-
-<ObservationTable
-  title="A.3 — Capacitive load"
-  index={{ label: 'Step', values: ['No load', '1', '2', '3', '4', '5', '6'] }}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'ΔV', unit: 'V', derived: true },
-    { label: 'VR', unit: '%', derived: true },
-  ]}
-  caption="Expect ΔV and VR% to be negative here. A negative regulation is a correct result, not an arithmetic slip."
-/>
+The readings I actually took for Part (a) are tabulated in the
+[Observations](#observations) section after Part (b); the blank planning tables that stood
+here have been replaced by them.
 
 #### Calculations and analysis
 
@@ -537,6 +496,10 @@ point is the picture this experiment produces.
   is the honest and useful outcome: on a real short line, the **thermal limit binds before
   the voltage-stability limit**. That ordering reverses on long lines and heavily loaded
   corridors, which is when voltage stability becomes the operator's binding constraint.
+
+  **Measured — the prediction did not hold:** the sweep went past the maximum-power point,
+  with power peaking at 62.21 W per phase at 400 Ω and falling to 60.77 W at 343 Ω while
+  $E_R$ kept falling.
 </Expect>
 
 <Expect
@@ -567,52 +530,16 @@ point is the picture this experiment produces.
   **Quantifying that gap is a better result than matching the ideal formula.** Compare the
   lossless prediction against a numerical solution that includes $R$ — the simulation
   section below does exactly this — and report both.
+
+  **Measured — the power half of this did not hold:** the peak of 62.21 W per phase came out
+  above, not below, the report's estimate $E_S^2/2X_L = 60.4$ W, although $E_R/E_S$ at the
+  peak was 0.7108, just above 0.707 as predicted; the bench circuit for Part (b) included the
+  line's shunt capacitance, which this lossless derivation leaves out.
 </Expect>
 
-#### Observations
-
-<ObservationTable
-  title="B.1 — Unity power factor"
-  rows={10}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'V_R / V_S', unit: 'pu', derived: true },
-  ]}
-  caption="Take smaller steps as the voltage starts to fall faster. Ten rows is a guide — use more near the turn."
-/>
-
-<ObservationTable
-  title="B.2 — Lagging power factor (target ≈ 0.8)"
-  rows={10}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'V_R / V_S', unit: 'pu', derived: true },
-  ]}
-/>
-
-<ObservationTable
-  title="B.3 — Leading power factor (if time allows)"
-  rows={8}
-  columns={[
-    { label: 'V_S', unit: 'V' },
-    { label: 'V_R', unit: 'V' },
-    { label: 'I', unit: 'A' },
-    { label: 'P', unit: 'W' },
-    { label: 'Q', unit: 'var' },
-    { label: 'PF', unit: '—' },
-    { label: 'V_R / V_S', unit: 'pu', derived: true },
-  ]}
-/>
+The Part (b) readings are tabulated in the [Observations](#observations) section below.
+Only the resistive (unity power factor) sweep was performed; the lagging and leading sweeps
+planned above were not.
 
 #### Calculations and analysis
 
@@ -641,6 +568,210 @@ Then state, explicitly:
 </Callout>
 
 </Part>
+
+## Observations
+
+Everything above this point was written before the session. From here down is what I
+measured. The session date is not written on my report or on the data files, so this page
+does not give one.
+
+Both parts were metered by the LVDAC-EMS software through the Data Acquisition and Control
+interface (9063-B) rather than by hand-held meters: input E1 gave the sending-end voltage
+$E_S$, E2 the receiving-end voltage $E_R$, I1 (Part a) or I2 (Part b) the current $I_L$, and in
+Part (b) the PQS2 meter gave the active power of the load. The bench was the three-phase
+transmission line module 8329 (inductive reactance 400 Ω), the resistive, inductive and
+capacitive load modules 8311, 8321 and 8331, and the 8823 power supply (240 V, 50 Hz). The
+three load sections were always set to the same value, and the settings below are per phase.
+
+### Part (a) — voltage regulation
+
+$E_{NL}$ is the no-load $E_R$ of each sweep, and VR at each step is
+$(E_{NL} - E_R)/E_R \times 100$. Real power, reactive power and power factor were not recorded
+in Part (a). The capacitive sweep stops at 1600 Ω because the sheet cautions that a lower
+capacitive reactance may damage the module.
+
+**A.1 — Resistive load** ($E_{NL}$ = 220.7 V)
+
+| Load (Ω) | $E_S$ (V) | $E_R$ (V) | $I_L$ (A) | VR (%) |
+|---|---|---|---|---|
+| No load | 221.0 | 220.7 | 0.009 | — |
+| 4800 | 221.1 | 219.0 | 0.048 | 0.78 |
+| 2400 | 221.9 | 216.3 | 0.092 | 2.03 |
+| 1600 | 222.2 | 211.9 | 0.134 | 4.15 |
+| 1200 | 222.6 | 206.1 | 0.178 | 7.08 |
+| 960 | 222.4 | 199.5 | 0.214 | 10.63 |
+| 800 | 222.3 | 192.7 | 0.246 | 14.53 |
+| 686 | 221.8 | 185.4 | 0.276 | 19.04 |
+
+**A.2 — Inductive load** ($E_{NL}$ = 220.4 V)
+
+| Load (Ω) | $E_S$ (V) | $E_R$ (V) | $I_L$ (A) | VR (%) |
+|---|---|---|---|---|
+| No load | 220.6 | 220.4 | 0.009 | — |
+| 4800 | 220.7 | 203.7 | 0.045 | 8.20 |
+| 2400 | 221.1 | 189.5 | 0.080 | 16.31 |
+| 1600 | 220.5 | 176.2 | 0.112 | 25.09 |
+| 1200 | 220.7 | 165.1 | 0.140 | 33.49 |
+| 960 | 220.5 | 155.2 | 0.165 | 42.01 |
+| 800 | 220.7 | 146.9 | 0.185 | 50.03 |
+| 686 | 220.7 | 139.1 | 0.205 | 58.45 |
+
+**A.3 — Capacitive load** ($E_{NL}$ = 220.9 V)
+
+| Load (Ω) | $E_S$ (V) | $E_R$ (V) | $I_L$ (A) | VR (%) |
+|---|---|---|---|---|
+| No load | 221.1 | 220.9 | 0.009 | — |
+| 4800 | 220.8 | 240.6 | 0.053 | −8.19 |
+| 2400 | 220.5 | 264.5 | 0.113 | −16.48 |
+| 1600 | 220.3 | 294.4 | 0.189 | −24.97 |
+
+### Part (b) — the P–V curve
+
+This was not the Part (a) circuit, as the pre-lab procedure assumed. The line was wired with
+its capacitive elements as well as the series inductance (the report's apparatus list gives
+the inductive module at 400 Ω and the capacitive module at 4800 Ω), and the resistive load
+$R_\text{load} = R_1 + (R_2 \parallel R_3)$ was stepped from no load through 9600 Ω down to
+343 Ω. $P$ is the per-phase PQS2 reading. The rows are in order of decreasing load
+resistance; the 1600 Ω reading was actually logged after the 1543 Ω one.
+
+**B.1 — Resistive load only**
+
+| Load R (Ω) | $E_S$ (V) | $E_R$ (V) | $I_L$ (A) | $P$ (W, per phase) | $E_R/E_S$ |
+|---|---|---|---|---|---|
+| No load | 221.6 | 242.6 | 0.008 | 0.25 | 1.0948 |
+| 9600 | 221.9 | 241.2 | 0.028 | 6.47 | 1.0870 |
+| 7200 | 221.2 | 240.2 | 0.036 | 8.39 | 1.0859 |
+| 6400 | 221.1 | 239.6 | 0.040 | 9.34 | 1.0837 |
+| 6000 | 220.9 | 239.3 | 0.042 | 9.91 | 1.0833 |
+| 5760 | 220.9 | 239.2 | 0.044 | 10.39 | 1.0828 |
+| 5600 | 220.7 | 238.8 | 0.046 | 10.69 | 1.0820 |
+| 5400 | 220.9 | 239.1 | 0.047 | 10.99 | 1.0824 |
+| 4800 | 221.7 | 239.4 | 0.052 | 12.24 | 1.0798 |
+| 4000 | 221.9 | 239.0 | 0.062 | 14.58 | 1.0771 |
+| 3600 | 221.7 | 238.2 | 0.068 | 16.10 | 1.0744 |
+| 3360 | 221.6 | 237.7 | 0.073 | 17.28 | 1.0727 |
+| 3000 | 221.8 | 237.1 | 0.081 | 19.02 | 1.0690 |
+| 2800 | 221.4 | 236.1 | 0.087 | 20.47 | 1.0664 |
+| 2400 | 221.3 | 234.4 | 0.101 | 23.52 | 1.0592 |
+| 1800 | 221.4 | 230.5 | 0.133 | 30.53 | 1.0411 |
+| 1600 | 220.8 | 228.0 | 0.145 | 33.07 | 1.0326 |
+| 1543 | 221.5 | 227.6 | 0.153 | 34.68 | 1.0275 |
+| 1200 | 220.8 | 221.1 | 0.186 | 41.11 | 1.0014 |
+| 960 | 220.7 | 212.0 | 0.230 | 48.63 | 0.9606 |
+| 800 | 220.9 | 203.9 | 0.263 | 53.68 | 0.9230 |
+| 600 | 220.4 | 186.9 | 0.320 | 59.70 | 0.8480 |
+| 480 | 219.6 | 170.4 | 0.363 | 61.90 | 0.7760 |
+| 400 | 219.9 | 156.3 | 0.398 | 62.21 | 0.7108 |
+| 343 | 219.3 | 143.1 | 0.425 | 60.77 | 0.6525 |
+
+## Results
+
+### Part (a): regulation at the full-load current
+
+The sheet asks for VR at the full-load current of 0.2 A. That current falls between two
+recorded steps for R and L, so $E_{FL}$ is linearly interpolated; for C the highest recorded
+current was 0.189 A, so its value is extrapolated from the last two readings. The last three
+columns give the nearest recorded reading with no interpolation at all.
+
+| Load | $E_{NL}$ (V) | $E_{FL}$ at 0.2 A (V) | VR at 0.2 A (%) | Nearest $I_L$ (A) | $E_R$ there (V) | VR there (%) |
+|---|---|---|---|---|---|---|
+| Resistive | 220.7 | 202.07 | 9.22 | 0.214 | 199.5 | 10.63 |
+| Inductive | 220.4 | 141.05 | 56.26 | 0.205 | 139.1 | 58.45 |
+| Capacitive | 220.9 | 298.73 (extrapolated) | −26.05 | 0.189 | 294.4 | −24.97 |
+
+The last reading of each sweep against the simplified model $E_S = E_R + jX_L I_L$ with
+$X_L$ = 400 Ω:
+
+| Load | Setting (Ω) | Model | $E_S$ (V) | $I_L$ (A) | Predicted $E_R$ (V) | Measured $E_R$ (V) | Difference |
+|---|---|---|---|---|---|---|---|
+| Resistive | 686 | $\sqrt{E_S^2 - (X_L I_L)^2}$ | 221.8 | 0.276 | 192.4 | 185.4 | −3.6 % |
+| Inductive | 686 | $E_S - X_L I_L$ | 220.7 | 0.205 | 138.7 | 139.1 | 0.3 % |
+| Capacitive | 1600 | $E_S + X_L I_L$ | 220.3 | 0.189 | 295.9 | 294.4 | −0.5 % |
+
+What the report concludes from these:
+
+- Regulation is positive and worst for the inductive load (56.26 % at 0.2 A) because the
+  drop $X_L I_L$ is in phase with $E_R$ and subtracts directly. For the resistive load the
+  drop is in quadrature with $E_R$, so the fall is much smaller (9.22 %).
+- For the capacitive load the drop opposes $E_R$ and the receiving end rises above the
+  sending end: 294.4 V against 220.3 V at 1600 Ω, a regulation of −26.05 % at 0.2 A.
+- The simplified model matches the inductive and capacitive end points within 0.3 % and
+  0.5 %. The resistive case is 3.6 % off, which the report puts down to the winding and line
+  resistance that the model neglects.
+- Other error sources: the sending-end voltage moved between 220.3 V and 222.6 V across the
+  sweeps, and the capacitive $E_{FL}$ is an extrapolation.
+
+### Part (b): Ferranti rise, natural load and maximum power
+
+| Quantity | From the readings | Calculated / expected |
+|---|---|---|
+| No-load voltage rise | $E_R/E_S$ = 242.6/221.6 = 1.0948, a 9.48 % rise | $E_R > E_S$ (Ferranti effect) |
+| Load at which $E_R = E_S$ | about 1192 Ω (interpolated); nearest step 1200 Ω, where $E_S$ = 220.8 V and $E_R$ = 221.1 V | $Z_0$ = 1200 Ω |
+| Characteristic impedance $Z_0$ | $E_R^2/P_0$ = 221.1² / 41.11 = 1189 Ω | $\sqrt{X_L X_C}$ = √(400 × 3600) = 1200 Ω (error 0.91 %) |
+| Natural load $P_0$, three-phase | 3 × 41.11 = 123.33 W | $3E_R^2/Z_0$ = 122.21 W |
+| Maximum power | 62.21 W per phase (186.63 W three-phase) at $E_R$ = 156.3 V, $I_L$ = 0.398 A, R = 400 Ω | $E_S^2/2X_L$ ≈ 60.4 W |
+| $P_\text{max}/P_0$ | 1.51 | — |
+
+<Callout type="warning" title="The 1200 Ω and the 0.91 % rest on an unconfirmed number">
+  The calculated $Z_0$ uses $X_C$ = 3600 Ω for the line's capacitance. That value is not
+  printed on the lab sheet: my report marks it as an assumed nominal value still to be
+  checked against the module data or with the instructor. The measured 1189 Ω does not
+  depend on it; the comparison does.
+</Callout>
+
+What the report concludes:
+
+- At no load the receiving end sits 9.5 % above the sending end because of line charging.
+- As the load resistance is reduced, $E_R$ falls continuously, while the power rises to a
+  maximum of 62.21 W per phase at $E_R$ = 156.3 V, with R close to $X_L$ = 400 Ω, and then
+  falls. Past that point more load only lowers the voltage and reduces the power delivered:
+  that is the limit of power transfer of the line.
+- $E_R = E_S$ at a load of about 1192 Ω, which gives $Z_0$ = 1189 Ω from the readings and a
+  surge impedance loading of 123.3 W (three-phase). For loads lighter than this natural load
+  $E_R > E_S$ (the line supplies reactive power); for heavier loads $E_R < E_S$ (it absorbs
+  reactive power).
+- The deviations come from the discrete load steps, the line resistance left out of
+  $Z_0 = \sqrt{X_L X_C}$, and meter accuracy.
+
+Three of the pre-lab predictions on this page did not hold on the bench. Each is marked
+**Measured** where the prediction was made.
+
+### The code
+
+The numbers above came out of my MATLAB script `exp01_plots.m`, which reads the exported
+data files. The part that identifies the natural load and $Z_0$:
+
+```matlab
+% natural (surge-impedance) load: the load step at which E_R is closest to E_S
+dev = abs(Er - Es);  dev(~loaded) = Inf;
+[~, iN] = min(dev);
+Z0_meas   = Er(iN)^2 / P(iN);         % ohm      Z0 = E_R^2 / P0  (per phase)
+P0_3ph    = 3 * P(iN);                % W        three phase
+P0_calc   = 3 * Er(iN)^2 / Z0_calc;   % W        P0 = 3 E_R^2 / Z0  (calculated)
+
+% load resistance at which E_R = E_S, by interpolation between the two bracketing steps
+Rl_asc = flipud(RL(loaded));  dE_asc = flipud(Er(loaded) - Es(loaded));
+R_cross = interp1(dE_asc, Rl_asc, 0);
+```
+
+### What's missing
+
+- **The session date.** It is not on the report or the data files.
+- **P, Q and power factor in Part (a).** The load angles were taken as 0° and ±90° from the
+  load type, not measured.
+- **The lagging and leading P–V sweeps.** Only the resistive sweep was done.
+- **The line module's resistance and $X_C$.** Without them the planned comparison against a
+  model that includes $R$ could not be made, and $Z_0$ from $\sqrt{X_L X_C}$ is unconfirmed.
+- **Figures.** My report has circuit diagrams and the VR and P–V plots, but they are not on
+  this page yet. Figures 1 and 2 above are still placeholders.
+
+## Explore it
+
+My 25 Part (b) readings, plotted against the nose curve of a lossless line, with and without
+the line's shunt capacitance. Moving $X_C$ shows why my measured peak of 62.21 W came out above
+$E^2/2X$. The [full explorer page](/interactive/pv-curve) goes through it.
+
+<PVCurve />
 
 ## Simulation
 

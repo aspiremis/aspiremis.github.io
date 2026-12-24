@@ -1,0 +1,281 @@
+---
+title: Newton-Raphson Load Flow on 3-, 9-, 39- and 68-Bus Systems
+course: psao
+part: software
+number: 2
+description: A polar-form Newton-Raphson load flow in MATLAB that reads bus and line data from Excel, builds the bus admittance matrix with off-nominal taps, and handles generator reactive limits. The code is complete, but no output from any run was saved.
+objectives:
+  - Build the bus admittance matrix from line data, including line charging and transformer taps
+  - Implement the Newton-Raphson iteration with the four Jacobian sub-matrices written out element by element
+  - Apply generator reactive-power limits by switching PV buses to PQ
+  - Run one program unchanged on four networks, from 3 to 68 buses, by changing only the input file
+instruments: []
+relatedLessons:
+  - matlab/load-flow
+  - matlab/project-newton-raphson
+  - matlab/ybus-builder
+  - matlab/ieee-test-systems
+  - matlab/file-io
+prerequisites: []
+estimatedMinutes: 180
+difficulty: intermediate
+status: performed
+hazards: []
+simulation:
+  - matlab
+tags: ['psao', 'load-flow', 'newton-raphson', 'ybus', 'jacobian', 'ieee-39-bus']
+---
+
+**Aim: to solve the load flow of a given power system by the Newton-Raphson method.**
+
+I wrote and ran this program in the lab, but I did not write a report and did not save
+the output from any run. This page describes the problem and the program, and the Results
+section says plainly that no results are recorded.
+
+## The problem
+
+The instructor provided four Excel workbooks with the same layout. The program reads each
+one and needs no changes beyond the filename.
+
+- **`busdata` sheet**, one row per bus: voltage magnitude and angle, P and Q generation,
+  P and Q load, shunt G and B, bus type (1 slack, 2 PV, 3 PQ), and Q<sub>max</sub> and
+  Q<sub>min</sub>. All values are per unit, and angles are in degrees.
+- **`linedata` sheet**, one row per branch: from bus, to bus, R, X, total line-charging B,
+  and a tap ratio (0 means a line with no transformer).
+
+| Workbook | Buses | Branches | Slack bus | PV buses | PQ buses | Branches with a tap entry |
+| --- | --- | --- | --- | --- | --- | --- |
+| `data3.xlsx` | 3 | 3 | 1 | 1 | 1 | 0 |
+| `data9.xlsx` | 9 | 9 | 1 | 2 | 6 | 3 (all at ratio 1) |
+| `data39.xlsx` | 39 | 46 | 39 | 8 | 30 | 12 (10 off-nominal) |
+| `data68.xlsx` | 68 | 83 | 16 | 15 | 52 | 19 (16 off-nominal) |
+
+These counts come from reading the workbooks. Three other points about the data are worth
+knowing before running it:
+
+- **The reactive limits on the PV buses are effectively infinite**: ±999 pu in the 3-, 9-
+  and 68-bus files and ±1000 pu in the 39-bus file. So the PV-to-PQ switching in the code
+  never triggers on these data sets.
+- **The 9-bus file lists bus 3, a PV bus, with P<sub>gen</sub> = −0.085 pu.** The loads,
+  voltages and bus-2 generation match the widely published WSCC 9-bus system, where the
+  bus-3 generator delivers 0.85 pu. I have not confirmed whether the sign and decimal
+  point are intended. This should be checked before any 9-bus result is trusted.
+- **None of the four files has a bus shunt.** The shunt G and B columns are all zero,
+  although the code would handle them.
+
+## Theory
+
+With $Y_{ij} = |Y_{ij}|\angle\theta_{ij}$, the calculated injections at bus $i$ are
+
+$$
+\begin{aligned}
+P_i &= \sum_{j=1}^{n} V_i V_j |Y_{ij}| \cos(\theta_{ij} + \delta_j - \delta_i), \\
+Q_i &= -\sum_{j=1}^{n} V_i V_j |Y_{ij}| \sin(\theta_{ij} + \delta_j - \delta_i)
+\end{aligned}
+$$
+
+The unknowns are the angle at every PV and PQ bus, and the voltage magnitude at every PQ
+bus. Each Newton step linearises the mismatch equations and solves
+
+$$
+\begin{bmatrix} J_{11} & J_{12} \\ J_{21} & J_{22} \end{bmatrix}
+\begin{bmatrix} \Delta\delta \\ \Delta V \end{bmatrix}
+=
+\begin{bmatrix} P^{sp} - P^{cal} \\ Q^{sp} - Q^{cal} \end{bmatrix}
+$$
+
+The blocks are $\partial P/\partial\delta$, $\partial P/\partial V$, $\partial Q/\partial\delta$ and
+$\partial Q/\partial V$, which gives a system of size $n_{PV} + 2n_{PQ}$. The diagonal terms the
+code uses are
+
+$$
+\begin{aligned}
+\frac{\partial P_i}{\partial \delta_i} &= -V_i^2 B_{ii} - Q_i, &
+\frac{\partial P_i}{\partial V_i} &= V_i G_{ii} + \frac{P_i}{V_i}, \\
+\frac{\partial Q_i}{\partial \delta_i} &= -V_i^2 G_{ii} + P_i, &
+\frac{\partial Q_i}{\partial V_i} &= -V_i B_{ii} + \frac{Q_i}{V_i}.
+\end{aligned}
+$$
+
+Reusing the calculated $P_i$ and $Q_i$ in the diagonals is the standard shortcut. Close to
+the solution, Newton-Raphson converges quadratically: each iteration roughly doubles the
+number of correct digits.
+
+Each branch is a π model with half its charging at each end. A transformer's tap ratio
+$t$ sits on the from side, which makes the branch's contribution to Y<sub>bus</sub>
+asymmetric: $y/|t|^2$ on the from-bus diagonal, $-y/t^*$ and $-y/t$ off the diagonal. The
+code excerpt below shows all four updates.
+
+## Method as implemented
+
+There are three versions of the program in my folder, and all three implement the same
+algorithm:
+
+- **`NR_LoadFlow.m`** is fully commented. It drops empty spreadsheet rows. It prints the
+  injections, the generator outputs, the slack-bus power, the total real loss and the net
+  reactive balance. I walk through this one because it is the most complete.
+- **`exp02_nr_loadflow.m`** is the same code with the comments and the empty-row filter
+  removed. It points at `data68.xlsx`.
+- **`loadflow_nr_exp2.m`**, the most recent of the three, is a shorter rewrite. It builds
+  full n × n sensitivity matrices and then slices out the Jacobian with the PV and PQ bus
+  lists. It prints V, angle, P<sub>g</sub>, Q<sub>g</sub> and the loss. It also has no
+  empty-row filter.
+
+The filter matters because of how the files are built. The 3-, 9- and 39-bus workbooks
+have a used range that extends to the 68-bus size: row 69 of `busdata` and row 84 of
+`linedata`. A comment in `NR_LoadFlow.m` notes that MATLAB reads such empty rows as NaN.
+
+Step by step, `NR_LoadFlow.m` does the following:
+
+1. **Read and name the data.** It calls `readmatrix` from cell A2 on each sheet, keeps only
+   the rows whose first column is a number, and forms the scheduled injections
+   $P^{sp} = P_{gen} - P_{load}$ and $Q^{sp} = Q_{gen} - Q_{load}$.
+2. **Build Y<sub>bus</sub>.** It loops over the branches, treating a tap entry of 0 as
+   $t = 1$, then adds the bus shunts to the diagonal.
+3. **Flat start.** Every unknown V is set to 1 pu and every unknown angle to 0. The slack
+   bus takes its V and angle from the data, and each PV bus takes its V.
+4. **Iterate**, up to 50 times with a tolerance of $10^{-6}$:
+   - compute $P^{cal}$ and $Q^{cal}$;
+   - for each PV bus, find the generator Q as $Q^{cal} + Q_{load}$. If it is outside a
+     limit, fix $Q^{sp}$ at that limit and relabel the bus as PQ;
+   - rebuild the PV and PQ lists, form the mismatch vector, and print its largest entry.
+     Stop if it is below the tolerance;
+   - fill J<sub>11</sub> to J<sub>22</sub> element by element, solve `J \ mismatch` (no
+     explicit inverse), and update the angles and the PQ voltages.
+5. **Report.** It prints the bus table and the slack P and Q. It gives the total real loss
+   as the sum of all real injections, and the net reactive absorption as the sum of all
+   reactive injections.
+
+Three details of the implementation are worth knowing:
+
+- The printed iteration count is `iter-1`, because the final pass only confirms
+  convergence.
+- The Q-limit check runs from the first iteration, using flat-start values. A bus switched
+  to PQ is never switched back. With the limits in these files the check never fires, so
+  this part of the code has not actually been tested.
+- The Jacobian is dense and built in nested loops. That is fine at 68 buses but would not
+  scale to large networks.
+
+## Results
+
+**No output is recorded.** I have no command-window log, screenshot or report for any of
+the four systems, and MATLAB is not installed on the machine this page was written on, so
+the program could not be re-run here.
+
+A run prints the largest mismatch at each iteration, the iteration count, and a row per bus
+(type, V, angle, P and Q injection, P and Q generation), followed by the slack P and Q, the
+total real loss and the net reactive absorption. The table below is what a re-run should
+fill in.
+
+<ObservationTable
+  title="2.1 — Summary to fill from a re-run"
+  index={{ label: 'System', values: ['3-bus', '9-bus', '39-bus', '68-bus'] }}
+  columns={[
+    { label: 'Iterations' },
+    { label: 'Slack P', unit: 'pu' },
+    { label: 'Slack Q', unit: 'pu' },
+    { label: 'Total P loss', unit: 'pu' },
+    { label: 'Lowest V (bus)', unit: 'pu' },
+  ]}
+  caption="Empty on purpose: no run of this program was saved."
+/>
+
+## Explore it
+
+This explorer uses the 3-bus system from my load-flow assignments, not the systems in this
+experiment, and runs Newton-Raphson next to Gauss-Seidel and fast decoupled load flow. At its
+defaults it reproduces my assignment's Newton-Raphson result. More on the
+[full explorer page](/interactive/load-flow).
+
+<LoadFlow />
+
+## The code
+
+Two excerpts from `NR_LoadFlow.m`. The first is the Y<sub>bus</sub> loop.
+
+```matlab
+for i = 1:nl                      % take each line one by one
+    j = fromBus(i);               % line i goes from bus j ...
+    k = toBus(i);                 % ... to bus k
+
+    ys  = 1 / (R(i) + 1i*X(i));   % series admittance  y = 1/z
+    ysh = 1i * Bline(i) / 2;      % half of line charging on each end (pi model)
+
+    if tap(i) == 0                % 0 in the data = ordinary line, no transformer
+        t = 1;
+    else
+        t = tap(i);               % off-nominal turns ratio (tap on 'from' side)
+    end
+
+    % The four updates given in the manual:
+    Ybus(j,j) = Ybus(j,j) + ys/abs(t)^2 + ysh;
+    Ybus(k,k) = Ybus(k,k) + ys          + ysh;
+    Ybus(j,k) = Ybus(j,k) - ys/conj(t);
+    Ybus(k,j) = Ybus(k,j) - ys/t;
+end
+```
+
+The second is the PV-to-PQ check, which runs inside the iteration loop.
+
+```matlab
+    % ================= STEP 3 : PV -> PQ conversion ================
+    % Qcal is the NET injection. The generator's own Q is Qcal + Qload.
+    for i = 1:nb
+        if type(i) == 2
+            QgenNow = Qcal(i) + Qload(i);
+            if QgenNow > Qmax(i)
+                Qsp(i)  = Qmax(i) - Qload(i);   % fix Q at the limit
+                type(i) = 3;                     % now behaves as PQ bus
+                fprintf('Iter %d: bus %d hit Qmax -> converted to PQ\n', iter, i);
+            elseif QgenNow < Qmin(i)
+                Qsp(i)  = Qmin(i) - Qload(i);
+                type(i) = 3;
+                fprintf('Iter %d: bus %d hit Qmin -> converted to PQ\n', iter, i);
+            end
+        end
+    end
+```
+
+## What's missing
+
+- **Every result.** The bus voltages, angles, slack power, losses and iteration counts are
+  not recorded for any of the four systems. The first job is to re-run all four and save
+  the command-window output.
+- **A date.** None of my files for this experiment records when it was performed.
+- **A check of the 9-bus data**, specifically the bus-3 P<sub>gen</sub> entry noted above.
+- **A test of the Q-limit logic.** Tighten one generator's Q<sub>max</sub> in a copy of a
+  workbook so that it binds, then confirm that the bus switches to PQ and the solution
+  still converges.
+- **An independent check.** Comparing one case against an established solver such as
+  MATPOWER would show whether the program's answers can be trusted.
+
+## References
+
+<ResourceList
+  items={[
+    {
+      kind: 'paper',
+      title: "Power Flow Solution by Newton's Method",
+      by: 'W. F. Tinney and C. E. Hart, IEEE Transactions on Power Apparatus and Systems, 1967',
+      note: 'The paper that made Newton-Raphson the standard load-flow method, using sparse ordered elimination.',
+    },
+    {
+      kind: 'book',
+      title: 'Power System Analysis',
+      by: 'Hadi Saadat',
+      note: 'The load-flow chapter: Y-bus formation, the polar Jacobian, and PV-bus handling, with MATLAB.',
+    },
+    {
+      kind: 'book',
+      title: 'Power System Analysis',
+      by: 'John J. Grainger and William D. Stevenson Jr.',
+      note: 'Off-nominal tap transformers in the admittance matrix, and the Newton-Raphson formulation.',
+    },
+    {
+      kind: 'docs',
+      title: 'MATPOWER',
+      url: 'https://matpower.org',
+      note: 'An open MATLAB power-flow package with the IEEE 39-bus case built in, useful as an independent check.',
+    },
+  ]}
+/>

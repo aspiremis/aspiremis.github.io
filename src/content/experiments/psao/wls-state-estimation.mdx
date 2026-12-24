@@ -1,0 +1,250 @@
+---
+title: Weighted Least-Squares State Estimation on a Three-Bus Network
+course: psao
+part: software
+number: 4
+description: A Gauss-Newton weighted least-squares estimator in MATLAB that recovers two bus voltages and two angles of a lossless three-bus network from five noisy measurements. The only output on record is the comparison figure the script exported; the printed estimates were not saved.
+objectives:
+  - Write the measurement functions and their Jacobian for voltage-magnitude and line-flow measurements
+  - Weight each measurement by the inverse of its error variance
+  - Iterate the weighted normal equations from a flat start until the state stops changing
+  - Compare the estimated state with the true state used to generate the measurements
+instruments: []
+relatedLessons:
+  - matlab/state-estimation
+  - matlab/linear-systems
+prerequisites: []
+estimatedMinutes: 90
+difficulty: intermediate
+status: performed
+performedOn: 2026-11-11
+hazards: []
+simulation:
+  - matlab
+tags: ['psao', 'state-estimation', 'weighted-least-squares', 'gauss-newton', 'measurements']
+---
+
+**Aim: to estimate the bus voltage magnitudes and angles of a three-bus network from a
+redundant set of noisy measurements, using weighted least squares.**
+
+The instructor's sheet for this experiment is not among my files, and my script has no
+header comment. So the aim above describes what the script does rather than quoting a
+sheet.
+
+The date on this page comes from my own files. The MATLAB figure was exported to PDF on
+11 November 2026 at 13:05, and the printout of the script is stamped 11/11/26 1:06 PM.
+
+## The problem
+
+**Network.** There are three buses joined by three lines with reactances
+$X_{12} = 0.2$, $X_{13} = 0.4$ and $X_{23} = 0.25$ pu. Resistance is neglected, so each line
+is represented only by its susceptance $B = 1/X$.
+
+**True state.** The script fixes a true state and generates the measurements from it. The
+comment marks this state as "unknown to estimator":
+
+| Bus | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| θ (rad) | 0 | −0.05 | −0.08 |
+| V (pu) | 1 | 0.98 | 0.97 |
+
+**Measurements.** There are five: $V_2$, $V_3$, $P_{12}$, $P_{23}$ and $P_{13}$. The standard
+deviations are 0.01 for the two voltages and 0.02 for the three flows, and each measurement
+is weighted by $1/\sigma^2$.
+
+**Unknowns.** There are four: $\theta_2$, $\theta_3$, $V_2$ and $V_3$. Bus 1 is the reference,
+with $\theta_1 = 0$ and $V_1 = 1$, so five measurements estimate four states.
+
+**This is not the DC model.** The flows are written as
+
+$$
+P_{ij} = V_i V_j B_{ij} \sin(\theta_i - \theta_j)
+$$
+
+which is the exact real-power flow on a lossless line. Voltage magnitudes are kept as
+states and the sine is not linearised, so the problem is nonlinear and has to be iterated.
+No reactive-power measurements are used.
+
+## Theory
+
+Weighted least squares chooses the state $x$ that minimises
+
+$$
+J(x) = \sum_{i=1}^{m} \frac{\big(z_i - h_i(x)\big)^2}{\sigma_i^2}
+= \big[z - h(x)\big]^\top W \big[z - h(x)\big],
+\qquad W = \operatorname{diag}\!\left(1/\sigma_i^2\right)
+$$
+
+so a precise meter pulls on the answer harder than a noisy one. Because $h(x)$ is
+nonlinear, the minimum is found iteratively. Each Gauss-Newton step solves the normal
+equations
+
+$$
+\big(H^\top W H\big)\,\Delta x = H^\top W \big[z - h(x)\big],
+\qquad x \leftarrow x + \Delta x
+$$
+
+where $H = \partial h/\partial x$ is the measurement Jacobian and $G = H^\top W H$ is the gain
+matrix. For a flow measurement the Jacobian entries are
+
+$$
+\frac{\partial P_{ij}}{\partial \theta_i} = V_i V_j B_{ij}\cos(\theta_i - \theta_j), \quad
+\frac{\partial P_{ij}}{\partial \theta_j} = -V_i V_j B_{ij}\cos(\theta_i - \theta_j), \quad
+\frac{\partial P_{ij}}{\partial V_i} = V_j B_{ij}\sin(\theta_i - \theta_j)
+$$
+
+A voltage-magnitude measurement contributes a single 1 in its own column. The gain matrix
+is invertible only if the measurements make every state observable, which needs at least
+as many independent measurements as states. With five measurements and four states, this
+set has one measurement to spare.
+
+## Method as implemented
+
+`PSAO_exp_4.m` is the only script for this experiment. It works as follows:
+
+1. **Network and true state.** It sets the three reactances, forms $B = 1/X$ for each line,
+   and defines the true angles and voltages.
+2. **Noisy measurements.** It sets `sigma = [0.01; 0.01; 0.02; 0.02; 0.02]`, builds
+   `W = diag(1./sigma.^2)`, computes the three true flows, and adds noise to form `z`. The
+   noise is `2*sigma.*(rand(5,1)-0.5)`, which is **uniform** on $[-\sigma, +\sigma]$, not
+   Gaussian. No random seed is set, so each run draws different noise.
+3. **Flat start.** It sets `X = [0; 0; 1; 1]`, in the order $[\theta_2, \theta_3, V_2, V_3]$.
+4. **Iterate while the largest correction exceeds $10^{-10}$.** On each pass it:
+   - evaluates $h(x) = [V_2; V_3; P_{12}; P_{23}; P_{13}]$;
+   - writes out the 5 × 4 Jacobian explicitly;
+   - forms the gain matrix and solves for the correction with `G \ (H' * W * (z - h))`;
+   - updates the state.
+5. **Output.** It prints the estimated voltage vector and angle vector with `disp`. It then
+   draws a 2 × 2 subplot figure, of which three panels are used: true versus estimated V,
+   true versus estimated angle in degrees, and the absolute error at each bus.
+
+Four details I noticed in the code:
+
+- The comment on the `sigma` line lists the measurements as `[V1 V2 P12 P13 P23]`, but the
+  measurement vector is ordered `[V2; V3; P12; P23; P13]`. The two voltage σ values are
+  equal and so are the three flow σ values, so the weights still come out right.
+- The `while` loop has no iteration cap. If the iteration failed to converge, the script
+  would never stop.
+- `iter` is counted but never printed, so the number of iterations is not reported.
+- The error panel plots voltage error (pu) and angle error (degrees) on the same axis.
+
+## Results
+
+The recorded output is **one figure**, exported from MATLAB on 11 November 2026, and a
+printout of the script. The numbers printed by `disp` were not saved, so I have no
+numerical estimates to report. Because the noise is unseeded, a re-run would not reproduce
+this figure exactly.
+
+What the figure shows:
+
+- **Voltage magnitude.** At bus 1 the true and estimated bars are equal, because $V_1$ is
+  fixed at 1 pu by construction. At buses 2 and 3 the estimated bar sits slightly above the
+  true one.
+- **Voltage angle.** At buses 2 and 3 the estimated bars are close to the true ones. Bus 1
+  is zero by construction.
+- **Estimation error.** The largest bar is the angle error at bus 2, which reaches just
+  below the 0.2 gridline (degrees). The bus-3 angle error sits at about the 0.05 gridline.
+  The voltage-magnitude error bars are barely visible at that scale.
+
+These descriptions are read off the chart, not taken from printed values.
+
+<KeyIdea>
+  Weighted least squares trusts each meter in proportion to $1/\sigma^2$. Having more
+  measurements than unknowns lets the meter errors partly average out, provided the
+  measurements cover every state.
+</KeyIdea>
+
+## The code
+
+This excerpt from `PSAO_exp_4.m` runs from the measurement set-up to the end of the
+estimation loop.
+
+```matlab
+sigma = [0.01; 0.01; 0.02; 0.02; 0.02]; % deviations in [V1 V2 P12 P13 P23] measurements
+noise = 2 * sigma .* (rand(5, 1) - 0.5);
+W = diag(1 ./ sigma.^2);
+
+% True measurements
+P12_true = V_true(1) * V_true(2) * B12 * sin(theta_true(1) - theta_true(2));
+P23_true = V_true(2) * V_true(3) * B23 * sin(theta_true(2) - theta_true(3));
+P13_true = V_true(1) * V_true(3) * B13 * sin(theta_true(1) - theta_true(3));
+
+Z_true = [V_true(2); V_true(3); P12_true; P23_true; P13_true];
+z = Z_true + noise; % actual measurements
+
+%% State Estimation
+% Initialize
+X = [0; 0; 1; 1]; % [th2 th3 V2 V3]
+err = inf;
+iter = 0;
+
+while err > 1e-10
+    th1 = 0; 
+    v1  = 1; % slack
+    
+    th2 = X(1);
+    th3 = X(2);
+    V2  = X(3);
+    V3  = X(4);
+    
+    P12 = v1 * V2 * B12 * sin(th1 - th2);
+    P23 = V2 * V3 * B23 * sin(th2 - th3);
+    P13 = v1 * V3 * B13 * sin(th1 - th3);
+    
+    % Measurement functions
+    h = [V2; V3; P12; P23; P13];
+    
+    % Jacobian
+    H = zeros(length(z), length(X));
+    H = [0, 0, 1, 0;
+         0, 0, 0, 1;
+         -v1 * V2 * B12 * cos(th1 - th2), 0, v1 * B12 * sin(th1 - th2), 0;
+         V2 * V3 * B23 * cos(th2 - th3), -V2 * V3 * B23 * cos(th2 - th3), V3 * B23 * sin(th2 - th3), V2 * B23 * sin(th2 - th3);
+         0, -v1 * V3 * B13 * cos(th1 - th3), 0, v1 * B13 * sin(th1 - th3)];
+     
+    G = H' * W * H;
+    delx = G \ (H' * W * (z - h));
+    X = X + delx;
+    err = max(abs(delx));
+    iter = iter + 1;
+end
+```
+
+## What's missing
+
+- **The numerical estimates.** The `disp` output of the estimated voltages and angles was
+  not saved.
+- **Reproducibility.** No `rng` seed is set. Adding one before the noise is drawn would let
+  a run be repeated exactly.
+- **Residual analysis.** The script does not compute the final objective $J(\hat{x})$, the
+  residuals or their normalised values. Without them there is no chi-square check and no
+  bad-data detection, which is the usual next step after a basic estimator.
+- **A spread, not a single draw.** One noise realisation says little about accuracy.
+  Repeating the estimate over many noise draws and comparing the scatter with σ would.
+- **The instructor's sheet** for this experiment is not in my files.
+- **The figure** is saved as a PDF but is not on this page yet.
+
+## References
+
+<ResourceList
+  items={[
+    {
+      kind: 'book',
+      title: 'Power System State Estimation: Theory and Implementation',
+      by: 'Ali Abur and Antonio Gómez Expósito',
+      note: 'WLS estimation, observability, and bad-data detection with normalised residuals.',
+    },
+    {
+      kind: 'book',
+      title: 'State Estimation in Electric Power Systems: A Generalized Approach',
+      by: 'A. Monticelli',
+      note: 'The gain matrix, its numerical conditioning, and the alternatives to the normal equations.',
+    },
+    {
+      kind: 'paper',
+      title: 'Power System Static-State Estimation, Parts I–III',
+      by: 'F. C. Schweppe, J. Wildes and D. B. Rom, IEEE Transactions on Power Apparatus and Systems, 1970',
+      note: 'The papers that introduced state estimation to power systems.',
+    },
+  ]}
+/>

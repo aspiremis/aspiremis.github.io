@@ -1,0 +1,320 @@
+---
+title: Numerical Over/Under-Voltage and Over/Under-Frequency Relays
+course: psao
+part: hardware
+number: 4
+description: Four protection functions on two numerical relays, each timed in definite-time (DMT) and inverse-time (IDMT) mode. Definite time came out essentially exact; the inverse curves followed the manual's formulas to within a few per cent, except close to pickup, where the curve is steepest.
+objectives:
+  - Program the pickup, set time and TMS of a numerical relay for over/under-voltage and over/under-frequency protection
+  - Measure trip time against the actuating quantity in DMT and in IDMT mode
+  - Compare measured IDMT trip times with the characteristic equations given in the laboratory manual
+  - Check that the time multiplier setting (TMS) scales the operating time directly
+instruments:
+  - protective-relay
+relatedLessons:
+  - matlab/plotting
+  - matlab/phasor-estimation
+prerequisites: []
+estimatedMinutes: 120
+difficulty: intermediate
+status: written-up
+hazards:
+  - Live 230 V single-phase supply
+simulation:
+  - matlab
+tags: ['psao', 'protection', 'numerical-relay', 'over-voltage', 'under-voltage', 'frequency-relay', 'idmt']
+---
+
+**Aim — to study the operation of numerical over-voltage, under-voltage, over-frequency and
+under-frequency relays, and to obtain their DMT/DEFT and IDMT time characteristics.**
+
+A relay's job is to decide two things: *whether* a quantity is abnormal, and *how long* to
+wait before tripping. This experiment is about the second. Each of the four functions was
+set up twice, once with a fixed delay (DMT, definite minimum time, which the relay labels
+DEFT) and once with an inverse-time curve (IDMT), and the trip time was measured at a range
+of voltages or frequencies. The measured times were then compared with the formulas in the
+laboratory manual.
+
+## Apparatus
+
+- Numerical over/under-voltage relay, JSK Lab Instruments, model JSK-OC-UV-01, with a
+  built-in timer unit.
+- Numerical over/under-frequency relay, JSK Lab Instruments, with a frequency source,
+  frequency meter and protection circuit.
+- Variable voltage source (potentiometer-controlled), digital voltmeter, 230 V single-phase
+  supply and connecting leads.
+
+## Theory
+
+A numerical relay samples its input, converts it to digital form and computes the RMS
+voltage or the frequency, then compares the result with its setting. When the measured
+value crosses the setting the relay **picks up** and starts timing; if the condition is
+still there when the time runs out, it **trips**. The breaker does the switching; the relay
+only decides.
+
+The set value comes from the nominal value $U_n$ and the plug setting PS:
+$V_\text{set} = U_n \times \text{PS}$.
+
+**DMT (definite minimum time).** Once the quantity crosses the setting, the relay trips
+after a fixed, programmed delay, whatever the size of the excursion.
+
+**IDMT (inverse definite minimum time).** The further the quantity is from its setting, the
+faster the trip. The laboratory manual gives these characteristics, and every theoretical
+time on this page comes from them, with $k$ the TMS and logarithms to base 10:
+
+$$
+t_\text{OV} = \frac{k}{\log_{10}\left(2 - V_\text{set}/V_m\right)}
+\qquad
+t_\text{UV} = \frac{k}{\log_{10}\left(2 - V_m/V_\text{set}\right)}
+$$
+
+$$
+t_\text{OF} = 7.35\,\frac{k}{(f_m - f_\text{set})/f_\text{set}}
+\qquad
+t_\text{UF} = 6.35\,\frac{k}{(f_\text{set} - f_m)/f_\text{set}}
+$$
+
+where 7.35 and 6.35 are the relay constants the manual quotes for the over- and
+under-frequency units. The error in each reading is
+$|t_\text{actual} - t_\text{theory}|/t_\text{theory} \times 100$.
+
+<KeyIdea>
+  Every IDMT curve has a denominator that goes to zero at pickup. Close to the setting the
+  curve is nearly vertical, so a small uncertainty in the applied voltage becomes a large
+  change in trip time. For the over-voltage curve, a voltage uncertainty $\delta V$ gives a
+  relative time error of roughly $\delta V/(V_m - V_\text{set})$: at 225 V that denominator
+  is only 2.8 V; at 249 V it is 26.8 V. That is where the largest errors below come from.
+</KeyIdea>
+
+## Relay settings used
+
+| Parameter | Over-voltage | Under-voltage | Over-frequency | Under-frequency |
+|---|---|---|---|---|
+| System configuration | WYE 3P4W | WYE 3P4W | — | — |
+| Nominal value $U_n$ | 220 V | 220 V | 50 Hz | 50 Hz |
+| Input phase | Single | Single | — | — |
+| PT ratio | 1 | 1 | — | — |
+| Plug setting PS | 1.01 | 0.90 | — | — |
+| Set value | 222.2 V | 198.0 V | 50 Hz | 50 Hz |
+| DMT set time | 5.00 s | 0.15 s | 1 / 2 / 3 s | 1 / 2 s |
+| IDMT TMS $k$ | 0.1 / 0.2 / 0.3 | 0.1 / 0.2 / 0.3 | 0.1 / 0.2 | 0.1 |
+| Trip / reset | Latch / manual | Latch / manual | — | — |
+
+## Procedure (as performed)
+
+My report does not set out a step-by-step procedure; this is what it records.
+
+1. The relay was programmed with the settings above. Only the protection function under
+   test was enabled at any time; all the others were disabled.
+2. For each DMT test, the set time was programmed, a voltage (or frequency) beyond the
+   setting was applied, and the trip time was read.
+3. For each IDMT test, the TMS was programmed and the voltage (or frequency) was stepped
+   through ten values, with the trip time read at each. This was repeated for each TMS.
+4. The relay was set to latch on trip with manual reset.
+5. On the frequency relay, the relay receives 1 Hz less than the frequency source displays.
+   The frequencies tabulated below are the ones taken as seen by the relay (see
+   [What's missing](#whats-missing)).
+
+## Observations
+
+All times are in seconds. $M_V = V_m/V_\text{set}$ and $M_f = f_m/f_\text{set}$.
+
+### A. Over-voltage relay ($V_\text{set}$ = 222.2 V)
+
+**DMT**, set time 5.00 s:
+
+| $V_m$ (V) | $M_V$ | Set time | Measured | Abs. error (%) |
+|---|---|---|---|---|
+| 225 | 1.0126 | 5.00 | 5.05 | 1.00 |
+| 230 | 1.0351 | 5.00 | 5.00 | 0.00 |
+| 235 | 1.0576 | 5.00 | 5.00 | 0.00 |
+
+**IDMT**, three TMS settings:
+
+| $V_m$ (V) | $M_V$ | k = 0.1 theory | k = 0.1 measured | k = 0.2 theory | k = 0.2 measured | k = 0.3 theory | k = 0.3 measured |
+|---|---|---|---|---|---|---|---|
+| 225 | 1.0126 | 18.618 | 15.27 | 37.236 | 24.10 | 55.853 | 56.89 |
+| 227 | 1.0216 | 11.004 | 9.40 | 22.008 | 23.16 | 33.012 | 42.37 |
+| 229 | 1.0306 | 7.869 | 8.71 | 15.738 | 16.90 | 23.607 | 25.33 |
+| 232 | 1.0441 | 5.565 | 5.01 | 11.131 | 11.39 | 16.696 | 18.46 |
+| 235 | 1.0576 | 4.342 | 4.43 | 8.683 | 9.15 | 13.025 | 14.27 |
+| 237 | 1.0666 | 3.801 | 3.79 | 7.602 | 7.99 | 11.404 | 10.93 |
+| 240 | 1.0801 | 3.218 | 3.11 | 6.437 | 6.62 | 9.655 | 9.48 |
+| 243 | 1.0936 | 2.804 | 2.66 | 5.607 | 5.32 | 8.411 | 8.09 |
+| 245 | 1.1026 | 2.588 | 2.43 | 5.175 | 5.09 | 7.763 | 7.27 |
+| 249 | 1.1206 | 2.253 | 2.16 | 4.505 | 4.24 | 6.758 | 6.32 |
+
+### B. Under-voltage relay ($V_\text{set}$ = 198.0 V)
+
+**DMT**, set time 0.15 s: at 190, 180 and 170 V ($M_V$ = 0.9596, 0.9091, 0.8586) the relay
+tripped at 0.15 s every time.
+
+**IDMT**, three TMS settings:
+
+| $V_m$ (V) | $M_V$ | k = 0.1 theory | k = 0.1 measured | k = 0.2 theory | k = 0.2 measured | k = 0.3 theory | k = 0.3 measured |
+|---|---|---|---|---|---|---|---|
+| 190 | 0.9596 | 5.813 | 6.39 | 11.627 | 11.20 | 17.440 | 17.49 |
+| 185 | 0.9343 | 3.621 | 3.67 | 7.242 | 7.48 | 10.863 | 10.70 |
+| 180 | 0.9091 | 2.646 | 2.80 | 5.293 | 5.41 | 7.939 | 8.03 |
+| 175 | 0.8838 | 2.095 | 2.27 | 4.190 | 4.27 | 6.286 | 6.31 |
+| 170 | 0.8586 | 1.741 | 1.81 | 3.482 | 3.60 | 5.223 | 5.40 |
+| 165 | 0.8333 | 1.494 | 1.61 | 2.987 | 3.03 | 4.481 | 4.54 |
+| 160 | 0.8081 | 1.312 | 1.47 | 2.623 | 2.68 | 3.935 | 4.32 |
+| 155 | 0.7828 | 1.172 | 1.21 | 2.343 | 2.43 | 3.515 | 3.62 |
+| 150 | 0.7576 | 1.061 | 1.13 | 2.122 | 2.19 | 3.182 | 3.30 |
+| 145 | 0.7323 | 0.971 | 1.02 | 1.942 | 2.01 | 2.912 | 2.93 |
+
+### C. Over-frequency relay ($f_\text{set}$ = 50 Hz)
+
+**DMT**: at 51, 55 and 60 Hz ($M_f$ = 1.02, 1.10, 1.20) the relay tripped at exactly the set
+time for each of the three set times: 1.00 s, 2.00 s and 3.00 s.
+
+**IDMT**, two TMS settings:
+
+| $f_m$ (Hz) | $M_f$ | k = 0.1 theory | k = 0.1 measured | k = 0.2 theory | k = 0.2 measured |
+|---|---|---|---|---|---|
+| 51 | 1.02 | 36.750 | 35.74 | 73.500 | 70.68 |
+| 52 | 1.04 | 18.375 | 17.83 | 36.750 | 35.67 |
+| 53 | 1.06 | 12.250 | 12.00 | 24.500 | 24.01 |
+| 54 | 1.08 | 9.188 | 9.08 | 18.375 | 18.16 |
+| 55 | 1.10 | 7.350 | 7.33 | 14.700 | 14.67 |
+| 56 | 1.12 | 6.125 | 6.15 | 12.250 | 12.32 |
+| 57 | 1.14 | 5.250 | 5.32 | 10.500 | 10.67 |
+| 58 | 1.16 | 4.594 | 4.70 | 9.188 | 9.40 |
+| 59 | 1.18 | 4.083 | 4.22 | 8.167 | 8.44 |
+| 60 | 1.20 | 3.675 | 3.83 | 7.350 | 7.66 |
+
+### D. Under-frequency relay ($f_\text{set}$ = 50 Hz)
+
+**DMT**: at 40, 35 and 30 Hz ($M_f$ = 0.80, 0.70, 0.60) the relay tripped at exactly the set
+time for both set times recorded: 1.00 s and 2.00 s.
+
+**IDMT**, k = 0.1 only:
+
+| $f_m$ (Hz) | $M_f$ | Theory | Measured | Abs. error (%) |
+|---|---|---|---|---|
+| 49 | 0.98 | 31.750 | 34.65 | 9.13 |
+| 48 | 0.96 | 15.875 | 17.15 | 8.03 |
+| 47 | 0.94 | 10.583 | 11.32 | 6.96 |
+| 46 | 0.92 | 7.938 | 8.40 | 5.83 |
+| 45 | 0.90 | 6.350 | 6.65 | 4.72 |
+| 44 | 0.88 | 5.292 | 5.40 | 2.05 |
+| 43 | 0.86 | 4.536 | 4.64 | 2.30 |
+| 42 | 0.84 | 3.969 | 4.02 | 1.29 |
+| 41 | 0.82 | 3.528 | 3.53 | 0.06 |
+| 40 | 0.80 | 3.175 | 3.14 | 1.10 |
+
+## Results and discussion
+
+Mean absolute time error, as computed in my report:
+
+| Relay | DMT | IDMT k = 0.1 | IDMT k = 0.2 | IDMT k = 0.3 |
+|---|---|---|---|---|
+| Over-voltage | 0.33 % | 7.42 % | 7.62 % | 8.02 % |
+| Under-voltage | 0.00 % | 6.41 % | 2.85 % | 2.51 % |
+| Over-frequency | 0.00 % | 2.08 % | 2.22 % | not done |
+| Under-frequency | 0.00 % | 4.15 % | not done | not done |
+
+**DMT is exact.** In all four relays the trip time equalled the programmed delay regardless
+of how far the quantity was past the setting. The only departure was one over-voltage
+reading, 5.05 s against 5.00 s at 225 V. Because nothing is computed in DMT mode, this also
+shows that the timing arrangement itself is sound, so the larger IDMT errors are not a timer
+problem.
+
+**IDMT gives the inverse shape**, with trip time falling as the quantity moves away from
+the setting, quickly at first and then levelling off.
+
+**The TMS is a direct multiplier.** On the over-frequency relay at 53 Hz the trip time was
+12.00 s at k = 0.1 and 24.01 s at k = 0.2, a ratio of 2.001; at 58 Hz it was 4.70 s and
+9.40 s, exactly 2.000.
+
+**The worst errors sit near pickup.** At 225 V, only 2.8 V above the 222.2 V setting, the
+over-voltage error was 17.98 % at k = 0.1 and 35.28 % at k = 0.2, against 4.11 % and 5.88 %
+at 249 V. The pattern is not perfectly tidy, though: at k = 0.3 the 225 V reading was only
+1.86 % off, and the worst point in that set was 227 V (28.35 %). At k = 0.2 the relay took
+almost the same time at 225 V and 227 V (24.10 s and 23.16 s) where the formula predicts
+37.236 s and 22.008 s. The under-frequency error falls from 9.13 % at 49 Hz to between
+0.06 % and 1.10 % at 41 and 40 Hz.
+
+**The frequency errors are systematic, but not in one direction.** My report says the
+frequency readings lie above the theoretical curve near the setting and below it far from
+it. That is true of the under-frequency relay (34.65 s against 31.750 s at 49 Hz; 3.14 s
+against 3.175 s at 40 Hz). The over-frequency relay shows the reverse, at both TMS
+settings: 35.74 s against 36.750 s at 51 Hz, and 3.83 s against 3.675 s at 60 Hz. The
+report suggests the manual's constants 7.35 and 6.35 may be rounded versions of what the
+firmware uses. A different constant alone would scale every time by the same factor,
+though, so it cannot produce an error that changes sign along the curve.
+
+<Callout type="engineering">
+  The practical conclusion my report draws: a relay should not be graded on a setting that
+  puts it very close to its pickup value, because the operating time there is poorly
+  defined. Reliable time grading needs the relay to operate on a part of the characteristic
+  where the curve is not steep.
+</Callout>
+
+## Explore it
+
+The relays here were voltage and frequency elements, but the time multiplier behaves the same
+in every inverse-time relay: it scales the whole curve. The explorer below uses IEC overcurrent
+curves and adds the next question, grading a relay against its backup. The
+[full explorer page](/interactive/relay-grading) has more to try.
+
+<RelayGrading />
+
+## The code
+
+The tables above were produced by my script `exp04_relay_characteristics.m`, which stores
+every reading, computes the theoretical time and the error, and draws the twelve figures in
+my report. The settings and the four characteristics:
+
+```matlab
+Vn      = 220;              % System voltage  Un                       (V)
+PSM_OV  = 1.01;             % OV >  L.Set PS
+PSM_UV  = 0.90;             % UV <  L.Set PS
+Vset_OV = Vn*PSM_OV;        % = 222.2 V
+Vset_UV = Vn*PSM_UV;        % = 198.0 V
+
+fset    = 50;               % Set frequency                          (Hz)
+Kof     = 7.35;             % Relay constant, over-frequency  (manual)
+Kuf     = 6.35;             % Relay constant, under-frequency (manual)
+
+%  Voltage  :  t = k / log10( 2 - ratio )
+%  Frequency:  t = ( k / (df/fset) ) * RelayConst
+tOV = @(Vm,k) k ./ log10(2 - Vset_OV./Vm);          % over-voltage
+tUV = @(Vm,k) k ./ log10(2 - Vm./Vset_UV);          % under-voltage
+tOF = @(fm,k) (k ./ ((fm - fset)./fset)) .* Kof;    % over-frequency
+tUF = @(fm,k) (k ./ ((fset - fm)./fset)) .* Kuf;    % under-frequency
+```
+
+## What's missing
+
+- **The date.** The "Date of Experiment" field on my report is blank.
+- **The original sheet.** The readings were typed from a handwritten sheet that is not in
+  my files. My script notes that the 2 s row of the over-frequency DMT table was partly
+  overwritten (its frequencies were read from the table layout), and that the
+  under-frequency DMT page was cut off below the 2 s block, which is why only 1 s and 2 s
+  appear.
+- **The 1 Hz offset.** My report says the tabulated frequencies are those seen by the relay.
+  My script gives the reason: it treats them that way because they reproduce the theoretical
+  curve to within a few per cent, and shifting them by 1 Hz destroys that agreement. That is
+  an inference; the record itself does not say which display was written down.
+- **Coverage.** Over-frequency IDMT was done at k = 0.1 and 0.2 only, under-frequency IDMT
+  at k = 0.1 only, and each DMT setting at three points.
+- **Pickup and reset values.** The actual pickup voltage or frequency, and the drop-off
+  (reset) value, were not measured.
+- **Wiring.** The report has no connection diagram.
+- **Figures.** The twelve MATLAB figures are in my report but not on this page.
+
+## References
+
+- A. G. Phadke and J. S. Thorp, *Computer Relaying for Power Systems*, 2nd ed., Wiley, 2009.
+  Sampling, phasor estimation and the numerical relaying algorithms (including DFT-based
+  measurement) behind relays like these.
+- Y. G. Paithankar and S. R. Bhide, *Fundamentals of Power System Protection*, PHI.
+  Inverse-time characteristics and time grading.
+- IEC 60255-127, *Measuring relays and protection equipment: functional requirements for
+  over/under voltage protection*.
+- IEC 60255-181, *Measuring relays and protection equipment: functional requirements for
+  frequency protection*.
+- The laboratory manual for this experiment, for the IDMT expressions and the relay
+  constants 7.35 and 6.35.

@@ -1,0 +1,260 @@
+---
+title: Unit Commitment by Dynamic Programming and Economic Dispatch by Lambda Iteration
+course: psao
+part: software
+number: 5
+description: Four generating units with quadratic costs. Dynamic programming decides which units run at each load level, and an equal-incremental-cost dispatch with limit handling shares 10, 15 and 40 MW among them. Four versions of the MATLAB code exist; no output from any of them was saved.
+objectives:
+  - Build a unit commitment table over the full load range using the dynamic-programming recursion
+  - Dispatch the committed units at equal incremental cost, respecting each unit's minimum and maximum output
+  - Solve the three load cases on the sheet (10, 15 and 40 MW), neglecting losses
+instruments: []
+relatedLessons:
+  - matlab/optimization
+  - matlab/functions
+prerequisites: []
+estimatedMinutes: 150
+difficulty: intermediate
+status: performed
+hazards: []
+simulation:
+  - matlab
+tags: ['psao', 'unit-commitment', 'economic-dispatch', 'dynamic-programming', 'lambda-iteration']
+---
+
+**Aim: to carry out unit commitment and economic dispatch for a set of generating units.**
+
+The sheet for this experiment is titled "Software Experiment 5". My earlier scripts call it
+"Software Experiment 3" in their header comments, and the folder is named `exp03`. They are
+the same experiment.
+
+## The problem
+
+The instructor's sheet gives four units, and `generator_data.xlsx` holds the same values.
+The cost of unit $i$ producing $P$ MW is $f_i(P) = \alpha_i + \beta_i P + \gamma_i P^2$ (Rs.).
+
+| Unit | P<sub>min</sub> (MW) | P<sub>max</sub> (MW) | α (Rs.) | β (Rs./MW) | γ (Rs./MW²) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 12 | 0 | 23.5 | 0.385 |
+| 2 | 1 | 12 | 0 | 26.5 | 0.8 |
+| 3 | 1 | 12 | 0 | 30 | 1 |
+| 4 | 1 | 12 | 0 | 32 | 1.25 |
+
+According to the sheet, the units are listed in ascending order of cost. The sheet asks
+for two things:
+
+1. A unit commitment table prepared by dynamic programming.
+2. The economic schedule of the available units for loads of **10, 15 and 40 MW**, with
+   losses neglected.
+
+This is a single-period problem. There are no start-up costs, no minimum up or down times,
+and every fixed cost α is zero. "Commitment" here means only which units should run to
+serve a given load most cheaply.
+
+## Theory
+
+**Dynamic programming.** Let $F_n(P)$ be the minimum cost of supplying $P$ MW using units
+1 to $n$. The sheet's recursion is
+
+$$
+F_n(P) = \min_{y}\Big[f_n(y) + F_{n-1}(P - y)\Big]
+$$
+
+At each stage, unit $n$ takes some share $y$ and the best way of serving the remainder is
+looked up from the previous stage. Each stage is solved once for every load level, so the
+search grows linearly with the number of units instead of trying every on/off combination.
+
+**Economic dispatch.** With losses neglected, the cheapest way to share a load $P_L$ among
+the committed units sets every unit's incremental cost equal:
+
+$$
+\frac{df_i}{dP_i} = \beta_i + 2\gamma_i P_i = \lambda
+\quad\Rightarrow\quad
+P_i = \frac{\lambda - \beta_i}{2\gamma_i}
+$$
+
+Substituting into $\sum_i P_i = P_L$ gives $\lambda$ directly:
+
+$$
+\lambda = \frac{P_L + \sum_i \beta_i/(2\gamma_i)}{\sum_i 1/(2\gamma_i)}
+$$
+
+If a unit's $P_i$ falls outside its limits, it is clamped at the limit and $\lambda$ is
+recomputed for the remaining units. A unit held at P<sub>max</sub> ends with an incremental
+cost below λ, and one held at P<sub>min</sub> ends above it.
+
+## Method as implemented
+
+There are four scripts in the folder:
+
+| Script | Formulation | Notes |
+| --- | --- | --- |
+| `exp05_unit_commitment.m` | Priority order: using $n$ units means units 1 to $n$, all on | The most recent version, named for experiment 5. Recursive, with local functions. |
+| `UC_ED.m` | General: any unit may be off | Fully commented. Table-based DP with backtracking, plus plots. |
+| `exp03_uc_ed.m` | General | `UC_ED.m` without the comments and plots. |
+| `uc_ed_exp3.m` | General | A compact rewrite using a precomputed cost table. |
+
+I walk through `exp05_unit_commitment.m` because it is the latest, and then note how the
+other formulation differs.
+
+**`exp05_unit_commitment.m`, step by step:**
+
+1. **Read and order the units.** It reads `generator_data.xlsx` from cell A2 and sorts the
+   units by their cost at 1 MW. The sheet's order is already ascending, since all α are
+   zero and β and γ both increase down the table, so the sort leaves it unchanged.
+2. **Recursive cost function.** The local function `F(n, PL)` returns the cheapest cost of
+   serving `PL` with units 1 to `n` all running. Unit `n` is tried at every whole-MW
+   output from P<sub>min</sub> up to the smaller of P<sub>max</sub> and `PL`, and the rest
+   is passed to `F(n-1, ...)`. `F(1, PL)` is unit 1's cost if `PL` is within its limits,
+   and `Inf` otherwise.
+3. **Commitment table.** For every load from 1 to 48 MW, in 1 MW steps, it evaluates
+   `F(n, PL)` for n = 1 to 4 and keeps the n with the lowest cost. It then merges
+   consecutive loads with the same n into a table with columns `Load_From`, `Load_To` and
+   `Units_ON`. Here `Units_ON` is the number of units, counted in priority order.
+4. **Economic dispatch.** For 10, 15 and 40 MW it finds the best n again and calls the
+   local function `ED` on units 1 to n. `ED` computes λ, clamps any unit outside its
+   limits, and repeats until all the remaining free units are within limits. It then sums
+   the cost of the committed units.
+5. **Output.** It displays the unit outputs for the three loads as a table, and prints λ
+   and the total cost for each.
+
+**How the general version differs.** `UC_ED.m` and its two derivatives give every unit an
+extra option, $y = 0$ (off). So any subset of units can be committed, not just the first
+$n$ in order. They fill the DP table from the bottom up and store each stage's best share,
+so they can backtrack the output of every unit at every load. They print a full row per
+MW: on/off flags, outputs and cost. In `UC_ED.m` and `exp03_uc_ed.m`, the dispatch report
+also labels each unit as free, at P<sub>max</sub> or at P<sub>min</sub>, and prints the
+DP-table cost alongside the continuous ED cost. The two costs can differ because the DP
+works in whole-MW steps.
+
+Whether the two formulations give the same commitment for this data, I can't say: neither
+was run with its output saved.
+
+## Results
+
+**No output is recorded.** I have no command-window log, report or saved figure for any of
+the four scripts, and MATLAB is not available where this page was written. The tables below
+show what a re-run should fill in.
+
+<ObservationTable
+  title="5.1 — Unit commitment table (to fill from a re-run)"
+  rows={4}
+  columns={[
+    { label: 'Load from', unit: 'MW' },
+    { label: 'Load to', unit: 'MW' },
+    { label: 'Units on' },
+  ]}
+  caption="One row per load range with the same set of committed units."
+/>
+
+<ObservationTable
+  title="5.2 — Economic dispatch for the three load cases (to fill from a re-run)"
+  index={{ label: 'Load', values: ['10 MW', '15 MW', '40 MW'] }}
+  columns={[
+    { label: 'Units on' },
+    { label: 'P1', unit: 'MW' },
+    { label: 'P2', unit: 'MW' },
+    { label: 'P3', unit: 'MW' },
+    { label: 'P4', unit: 'MW' },
+    { label: 'λ', unit: 'Rs./MWh' },
+    { label: 'Total cost', unit: 'Rs.' },
+  ]}
+  caption="Empty on purpose: no run of these scripts was saved."
+/>
+
+<KeyIdea>
+  Unit commitment decides *who* runs, and economic dispatch decides *how much* each one
+  produces. Dispatch is solved by equal incremental cost, with any unit that hits a limit
+  held there while the others share what remains.
+</KeyIdea>
+
+## Explore it
+
+The four units from the sheet, dispatched at equal incremental cost for any demand from 1 to
+48 MW. Its results come from the explorer, not from my scripts, whose output was not saved;
+they give me something to check my re-run against. More on the
+[full explorer page](/interactive/economic-dispatch).
+
+<EconomicDispatch />
+
+## The code
+
+These are the two local functions from `exp05_unit_commitment.m`: the DP recursion and the
+dispatch.
+
+```matlab
+function out = F(n,PL,Pmin,Pmax,a,b,c)
+if n == 1
+    if PL >= Pmin(1) && PL <= Pmax(1)
+        out = f(1,PL,a,b,c);
+    else
+        out = inf;
+    end
+else
+    out = inf;
+    for y = Pmin(n):min(Pmax(n),PL)
+        temp = f(n,y,a,b,c) + F(n-1,PL-y,Pmin,Pmax,a,b,c);
+        if temp < out
+            out = temp;
+        end
+    end
+end
+end
+% cost function
+function cost = f(i,P,a,b,c)
+cost = a(i) + b(i)*P + c(i)*P^2;
+end
+% Economic dispatch
+function [P,lam] = ED(PL,opt_n,Pmin,Pmax,b,c,N)
+P = zeros(N,1);
+free = (1:opt_n)';
+Pfix = 0;
+lam = 0;
+while ~isempty(free)
+    lam = (PL - Pfix + sum(b(free)./(2*c(free)))) / sum(1./(2*c(free)));
+    P(free) = (lam - b(free))./(2*c(free));
+    hi = free(P(free) > Pmax(free));
+    lo = free(P(free) < Pmin(free));
+    if isempty(hi) && isempty(lo)
+        break;
+    end
+    P(hi) = Pmax(hi);
+    P(lo) = Pmin(lo);
+    free = setdiff(free,[hi; lo]);
+    Pfix = sum(P) - sum(P(free));
+end
+end
+```
+
+The recursion is not memoised, so `F` recomputes the same sub-problems many times. With
+four units and 48 MW that does no harm, but it would not scale.
+
+## What's missing
+
+- **Every result**: the commitment table, the three dispatches, λ and the costs. The first
+  job is to run `exp05_unit_commitment.m` and `UC_ED.m` and save both outputs.
+- **A comparison of the two formulations.** Running both would show whether the
+  priority-order version and the general version commit the same units at every load.
+- **A date.** None of my files records when this experiment was performed.
+- **Time coupling.** Start-up costs, minimum up and down times, and a load profile over
+  several hours are what make unit commitment hard in practice. The sheet does not ask for
+  them.
+
+## References
+
+<ResourceList
+  items={[
+    {
+      kind: 'book',
+      title: 'Power Generation, Operation, and Control',
+      by: 'Allen J. Wood, Bruce F. Wollenberg and Gerald B. Sheblé',
+      note: 'Economic dispatch by lambda iteration, and unit commitment by priority list and dynamic programming.',
+    },
+    {
+      kind: 'book',
+      title: 'Modern Power System Analysis',
+      by: 'D. P. Kothari and I. J. Nagrath',
+      note: 'The optimal system operation chapter: unit commitment by dynamic programming, and economic dispatch with generator limits.',
+    },
+  ]}
+/>

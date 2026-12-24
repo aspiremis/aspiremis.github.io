@@ -1,0 +1,281 @@
+---
+title: The ZIP Load Model on a Programmable Electronic Load
+course: psao
+part: hardware
+number: 5
+description: A programmable electronic load was run in constant-current, constant-power and constant-resistance modes while the supply voltage was swept with a variac, and a ZIP model was fitted to each P–V record by least squares. Each mode came back dominated by the matching coefficient, and the constant-power run showed what happens when the load can no longer hold its power at low voltage.
+objectives:
+  - Record P–V data from an electronic load in CC, CP and CR modes over a range of supply voltage
+  - Fit the ZIP coefficients a0, a1 and a2 to each record by constrained least squares in MATLAB
+  - Check each fit against the coefficients that load mode should produce
+instruments:
+  - variac
+relatedLessons:
+  - matlab/load-models
+  - matlab/interpolation-and-fitting
+  - matlab/linear-systems
+  - matlab/file-io
+prerequisites: []
+estimatedMinutes: 120
+difficulty: intermediate
+status: performed
+performedOn: 2026-09-02
+hazards:
+  - Live AC up to about 246 V at the load terminals
+  - Constant-power mode draws more current as the voltage falls
+simulation:
+  - matlab
+tags: ['psao', 'load-modelling', 'zip-model', 'least-squares', 'electronic-load']
+---
+
+**Aim — to study ZIP load modelling: run an electronic load in constant-current (CC),
+constant-power (CP) and constant-resistance (CR) modes, vary the supply voltage, and find
+the ZIP coefficients $a_0$, $a_1$, $a_2$ for each mode in MATLAB.**
+
+What makes this a good experiment is that the right answer is known before you start. An
+electronic load can be told to behave as a pure constant current, a pure constant power or
+a pure resistance, so each fit has a target. The fit is the test, of the data and of the
+code.
+
+The load's own log is timestamped 02-09-2026, between 15:20 and 15:33, which I read as
+2 September 2026. I have no written report of my own for this experiment, so this page is
+built from the logged readings and my MATLAB scripts and their printed output.
+
+## Apparatus
+
+- A variac, to set the supply voltage by hand.
+- A Chroma 63802 programmable AC/DC electronic load (the model on the lab sheet; the logs
+  are headed "Chroma 63800 AC/DC Load Test Report").
+- A PC running the Chroma 63800 Soft Panel over USB, which logged V, I, P, Q, frequency and
+  power factor every 2 s.
+- MATLAB for the curve fitting.
+
+## Theory
+
+The ZIP model writes a load's real power as a mix of three ideal behaviours:
+
+$$
+\frac{P}{P_0} = a_0 + a_1\,\frac{V}{V_0} + a_2\left(\frac{V}{V_0}\right)^2,
+\qquad a_0 + a_1 + a_2 = 1
+$$
+
+In my scripts $a_0$ is the constant-power share, $a_1$ the constant-current share and $a_2$
+the constant-impedance share. Many texts write the same model in the opposite order, Z
+first.
+
+Each load mode has an obvious target:
+
+| Mode | Why | Target $(a_0, a_1, a_2)$ |
+|---|---|---|
+| CP | $P$ is held fixed, independent of $V$ | (1, 0, 0) |
+| CC | $P = VI\cos\varphi$ with $I$ fixed, so $P \propto V$ | (0, 1, 0) |
+| CR | $P = V^2/R$, so $P \propto V^2$ | (0, 0, 1) |
+
+**The fit.** With $v = V/V_0$ and $p = P/P_0$, substituting $a_2 = 1 - a_0 - a_1$ makes the
+constraint automatic and leaves a problem that is linear in two unknowns:
+
+$$
+p - v^2 = a_0\,(1 - v^2) + a_1\,(v - v^2)
+$$
+
+Stacking one row per sample gives an overdetermined system $A\mathbf{x} = \mathbf{b}$, solved
+by the normal equations $\mathbf{x} = (A^\mathsf{T}A)^{-1}A^\mathsf{T}\mathbf{b}$. My scripts take
+$V_0$ = 230 V and get $P_0$ by fitting a quadratic to $P$ against $v$ and evaluating it at
+$v = 1$.
+
+## Procedure (as performed)
+
+1. The electronic load was connected to the PC by USB and the Soft Panel opened, with the
+   serial settings matched to the PC's COM port (57600 baud, 8 data bits, 1 stop bit).
+2. AC operation was selected, then the mode (CC, CP or CR) and its setting.
+3. The variac was turned up and the voltage varied while the Soft Panel logged.
+4. Each log was saved as a text file and fitted in MATLAB.
+
+What the log headers and timestamps record:
+
+| Mode | Setting | Other header fields | Logged | Samples | Sweep |
+|---|---|---|---|---|---|
+| CC | $I_\text{set}$ = 3.000 A | CF 1.414, PF 0.900, Ip(max) 4.0 A | 15:20:14 – 15:22:10 | 59 | raised, 170.68 → 242.81 V |
+| CP | $P_\text{set}$ = 300.00 W | CF 1.414, PF 0.900, Ip(max) 4.0 A | 15:25:36 – 15:28:36 | 91 | lowered, 246.38 → 105.44 V |
+| CP, extended | as above | as above | 15:25:36 – 15:29:06 | 106 | on down to 79.02 V, then back up |
+| CR | $R_\text{set}$ = 180.00 Ω | Irms(max) 3.0 A | 15:31:43 – 15:33:05 | 42 | raised, 162.59 → 242.31 V |
+
+The extended CP record is the same log as the CP one, continued for another 15 samples.
+
+## Observations
+
+Ranges over each record:
+
+| Mode | $V$ (V) | $I$ (A) | $P$ (W) | PF |
+|---|---|---|---|---|
+| CC | 170.68 – 243.76 | 2.97 – 3.00 | 509.25 – 729.89 | 1.000 |
+| CP | 105.40 – 246.38 | 1.22 – 2.85 | 292.53 – 300.75 | 0.999 – 1.000 |
+| CR | 162.47 – 243.26 | 0.90 – 1.35 | 146.28 – 327.40 | 0.998 – 0.999 |
+
+Frequency stayed between 49.94 and 50.10 Hz throughout. $Q$ jumped about from sample to
+sample (between 1.11 and 92.87 var across all four records) and was not used in any fit.
+Although the CC and CP headers list a PF setting of 0.900, the logged power factor was
+0.998–1.000 in every mode.
+
+A selection of the logged samples (sample number, time, then the readings):
+
+**CC, 3.000 A**
+
+| # | Time | $V$ (V) | $I$ (A) | $P$ (W) | $Q$ (var) | PF |
+|---|---|---|---|---|---|---|
+| 1 | 15:20:14 | 170.68 | 2.99 | 509.25 | 17.33 | 1.000 |
+| 15 | 15:20:42 | 183.57 | 2.98 | 546.18 | 20.68 | 1.000 |
+| 31 | 15:21:14 | 200.46 | 2.98 | 597.21 | 21.50 | 1.000 |
+| 40 | 15:21:32 | 212.85 | 2.99 | 634.37 | 45.95 | 1.000 |
+| 48 | 15:21:48 | 228.01 | 2.98 | 678.92 | 29.34 | 1.000 |
+| 56 | 15:22:04 | 243.76 | 3.00 | 729.89 | 28.33 | 1.000 |
+
+**CP, 300 W**
+
+| # | Time | $V$ (V) | $I$ (A) | $P$ (W) | $Q$ (var) | PF |
+|---|---|---|---|---|---|---|
+| 1 | 15:25:36 | 246.38 | 1.22 | 300.09 | 17.50 | 0.999 |
+| 25 | 15:26:24 | 227.88 | 1.32 | 299.65 | 3.36 | 1.000 |
+| 41 | 15:26:56 | 199.96 | 1.48 | 296.03 | 14.45 | 0.999 |
+| 52 | 15:27:18 | 180.79 | 1.66 | 300.11 | 11.65 | 1.000 |
+| 66 | 15:27:46 | 164.68 | 1.82 | 299.08 | 3.34 | 1.000 |
+| 76 | 15:28:06 | 142.64 | 2.02 | 295.83 | 67.40 | 0.999 |
+| 86 | 15:28:26 | 116.56 | 2.57 | 299.60 | 7.01 | 1.000 |
+| 91 | 15:28:36 | 105.44 | 2.85 | 300.26 | 1.65 | 1.000 |
+
+**CR, 180 Ω**
+
+| # | Time | $V$ (V) | $I$ (A) | $P$ (W) | $Q$ (var) | PF |
+|---|---|---|---|---|---|---|
+| 1 | 15:31:43 | 162.59 | 0.90 | 146.75 | 6.35 | 0.998 |
+| 14 | 15:32:09 | 181.13 | 1.01 | 182.21 | 8.90 | 0.999 |
+| 21 | 15:32:23 | 199.46 | 1.10 | 216.33 | 33.15 | 0.999 |
+| 31 | 15:32:43 | 218.98 | 1.21 | 263.96 | 27.68 | 0.999 |
+| 36 | 15:32:53 | 237.66 | 1.32 | 311.99 | 26.21 | 0.999 |
+| 42 | 15:33:05 | 242.31 | 1.35 | 327.01 | 16.20 | 0.999 |
+
+**CP, the end of the extended run.** Every sample after the CP record stops, in full:
+
+| # | Time | $V$ (V) | $I$ (A) | $P$ (W) | $Q$ (var) | PF |
+|---|---|---|---|---|---|---|
+| 92 | 15:28:38 | 101.94 | 2.84 | 295.24 | 59.46 | 1.000 |
+| 93 | 15:28:40 | 102.09 | 2.94 | 299.87 | 12.57 | 1.000 |
+| 94 | 15:28:42 | 100.59 | 2.94 | 298.10 | 41.40 | 1.000 |
+| 95 | 15:28:44 | 99.17 | 2.94 | 294.93 | 46.08 | 1.000 |
+| 96 | 15:28:46 | 96.03 | 2.93 | 285.85 | 47.97 | 1.000 |
+| 97 | 15:28:48 | 91.57 | 2.93 | 275.15 | 61.02 | 1.000 |
+| 98 | 15:28:50 | 88.31 | 2.93 | 263.80 | 51.34 | 1.000 |
+| 99 | 15:28:52 | 88.33 | 2.94 | 259.83 | 9.66 | 1.000 |
+| 100 | 15:28:54 | 83.75 | 2.93 | 253.67 | 62.96 | 0.999 |
+| 101 | 15:28:56 | 81.60 | 2.94 | 241.65 | 27.26 | 1.000 |
+| 102 | 15:28:58 | 81.79 | 2.94 | 240.30 | 10.03 | 1.000 |
+| 103 | 15:29:00 | 79.02 | 2.93 | 235.88 | 44.01 | 1.000 |
+| 104 | 15:29:02 | 86.57 | 2.96 | 238.47 | 92.87 | 1.000 |
+| 105 | 15:29:04 | 115.67 | 3.05 | 352.17 | 27.68 | 1.000 |
+| 106 | 15:29:06 | 161.59 | 1.93 | 312.49 | 12.59 | 1.000 |
+
+## Results and discussion
+
+The coefficients as printed by my scripts, with $V_0$ = 230 V. Every logged sample is used,
+except in the extended CP fit, where the script drops the last three (samples 104–106, taken
+as the voltage was coming back up).
+
+| Record | Samples | $P_0$ at 230 V (W) | $a_0$ (const. P) | $a_1$ (const. I) | $a_2$ (const. Z) |
+|---|---|---|---|---|---|
+| CC, 3.000 A | 59 | 686.4764 | 0.0469 | 0.8855 | 0.0676 |
+| CP, 300 W | 91 | 299.5790 | 0.9891 | 0.0149 | −0.0040 |
+| CR, 180 Ω | 42 | 291.9879 | 0.0111 | −0.0210 | 1.0099 |
+| CP, extended run | 103 | 299.5035 | 0.6699 | 0.8222 | −0.4921 |
+
+**CP and CR land on target.** The CP fit is 0.9891 constant power, and its $P_0$ of
+299.58 W sits on the 300 W setting. The CR fit is 1.0099 constant impedance; the script's
+equivalent resistance $V_0^2/P_0$ = 181.1719 Ω, against the 180 Ω setting.
+
+**CC is right but less clean.** $a_1$ = 0.8855 dominates, but 0.0469 and 0.0676 have leaked
+into the other two terms, even though the logged current stayed between 2.97 and 3.00 A.
+The likely reason is that the current was not perfectly constant ($P/V$ goes from 2.984 at
+170.68 V to 2.994 at 243.76 V), and over a range of only 0.74–1.06 pu the three terms $1$,
+$v$ and $v^2$ are close to collinear. A small departure from proportionality is then enough
+to move a few hundredths between coefficients. I have not tested this explanation.
+
+**The extended CP run stops being a constant-power load.** The script reports that 300 W
+was held (within 2 %) down to about 99.17 V, and that the highest current reached was
+2.94 A. Below that the current stopped rising, sitting at 2.93–2.94 A, and the power fell
+with the voltage, to 235.88 W at 79.02 V. In that region the load was behaving as a
+constant-current load. A single ZIP fit across both regions describes neither, which is why
+the whole-range coefficients come out as 0.6699, 0.8222 and −0.4921. I have not worked out
+how the 2.93–2.94 A ceiling relates to the Ip(max) of 4.0 A in the setting header.
+
+<Callout type="engineering">
+  The constant-power record is the one that matters for voltage stability. As the supply
+  fell from 246.38 V to 105.44 V the load more than doubled its current, from 1.22 A to
+  2.85 A, to keep drawing 300 W. On a network, that extra current deepens the voltage drop
+  that caused it, which is why constant-power load makes the nose of the P–V curve in
+  [Experiment 1](/lab/psao/voltage-regulation-and-pv-curve) sharper. The lab sheet's one
+  precaution, to avoid low-voltage operation in CP mode, is about the same effect seen
+  from the equipment's side.
+</Callout>
+
+## Explore it
+
+The four fits above, as curves. The shaded band shows the voltage range each record covered,
+so you can see where a fit is evidence and where it is extrapolation. More on the
+[full explorer page](/interactive/zip-load).
+
+<ZipLoad />
+
+## The code
+
+The fit at the heart of my `ZIP_CC.m`. `ZIP_CP.m` and `ZIP_CR.m` are identical apart from
+the file they read, and `ZIP_CP2.m` adds the regulation-limit check:
+
+```matlab
+V0 = 230;
+
+data = readtable('cc.txt');
+V = data.V_V_;
+P = data.P_W_;
+
+v = V / V0;
+
+pc = polyfit(v, P, 2);          % quadratic through the P-V points
+P0 = polyval(pc, 1);            % ... evaluated at rated voltage
+
+p = P / P0;
+b = p - v.^2;                   % a2 = 1 - a0 - a1 substituted in
+A = [1 - v.^2 , v - v.^2];
+
+x  = (A'*A) \ (A'*b);           % normal equations
+
+a0 = x(1);
+a1 = x(2);
+a2 = 1 - a0 - a1;
+```
+
+## What's missing
+
+- **A written report.** I did not write one up for this experiment; this page is the
+  record.
+- **Goodness of fit.** No residuals or $R^2$ were computed, so the tables give the
+  coefficients without saying how well each model fits.
+- **Reactive power.** $Q$ was logged but no ZIP model was fitted to it.
+- **The PF setting.** The CC and CP headers list PF 0.900, but the load ran at unity power
+  factor. I have not checked what the PF field does in this mode.
+- **Range.** Only the CP run went below 160 V. The CC and CR records cover roughly
+  0.7–1.06 pu, which is part of why the CC fit is less sharp.
+- **$P_0$ is fitted, not measured.** It comes from the quadratic fit at 230 V, not from a
+  reading taken at exactly 230 V.
+- **Plots.** My scripts produce V–I and P–V plots with the fitted curve for each mode; they
+  are not on this page.
+
+## References
+
+- IEEE Task Force on Load Representation for Dynamic Performance, "Load representation for
+  dynamic performance analysis," *IEEE Transactions on Power Systems*, vol. 8, no. 2,
+  pp. 472–482, 1993. The standard reference for static ZIP and exponential load models.
+- P. Kundur, *Power System Stability and Control*, McGraw-Hill, 1994. Chapter 7 on load
+  characteristics.
+- T. Van Cutsem and C. Vournas, *Voltage Stability of Electric Power Systems*, Kluwer, 1998.
+  Why constant-power load matters for voltage collapse.
+- Chroma 63800 series programmable AC/DC electronic load, user's manual, for what the CC,
+  CP and CR modes and the CF/PF settings actually do.

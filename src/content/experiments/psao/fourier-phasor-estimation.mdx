@@ -1,0 +1,267 @@
+---
+title: Fundamental Phasor Estimation with the Full-Cycle Fourier Algorithm
+course: psao
+part: software
+number: 1
+description: A distorted 230 V, 50 Hz test signal with a sag, a phase jump and a swell, sampled at 1 kHz and passed through a one-cycle sliding-window Fourier estimator in MATLAB. This is the one software experiment with a full written report, and the results below are copied from it.
+objectives:
+  - Implement the full-cycle (one-cycle, sliding-window) Fourier algorithm in MATLAB
+  - Show that integer harmonics do not disturb the fundamental estimate in steady state
+  - Follow the magnitude and angle estimates through a sag, a phase jump and a swell
+  - Reuse the same code to estimate the 3rd, 5th and 7th harmonic components
+instruments: []
+relatedLessons:
+  - matlab/phasor-estimation
+  - matlab/signal-processing
+prerequisites: []
+estimatedMinutes: 90
+difficulty: beginner
+status: written-up
+hazards: []
+simulation:
+  - matlab
+tags: ['psao', 'phasor-estimation', 'fourier', 'dft', 'numerical-relaying', 'power-quality']
+---
+
+**Aim: to estimate the fundamental-frequency phasor (magnitude and phase angle) of a given
+signal using the Fourier full-cycle algorithm.**
+
+This is the only one of the four MATLAB experiments that I wrote up as a full report. The
+tables under Results are copied from that report. The program it prints is `fourier.m`,
+which I walk through below.
+
+## The test case
+
+The instructor's sheet specifies the signal. My report states it as:
+
+| Parameter | Value |
+| --- | --- |
+| Signal | Single-phase voltage, 230 V rms (325.27 V peak) |
+| Fundamental | 50 Hz, initial phase angle 30° |
+| Harmonics | 3rd at 30 %, 5th at 20 %, 7th at 10 % of the fundamental |
+| Sag | 40 % at t = 0.5 s (fundamental becomes 138 V rms) |
+| Phase jump | +40° at t = 0.6 s (angle becomes 70°) |
+| Swell | 20 % at t = 0.8 s (fundamental becomes 276 V rms) |
+| Sampling | 1 kHz, so N = 20 samples per cycle |
+| Duration | 0 to 1 s: 1001 samples, 982 windows |
+
+The sheet leaves some details open, so the report records three modelling assumptions. The
+sag lasts until the swell begins. The sag and swell scale the whole signal, harmonics
+included. The harmonics share the same phase offset as the fundamental. None of these
+changes the fundamental estimate.
+
+## Theory
+
+A numerical relay receives samples, not phasors. With fundamental $f_0 = 50$ Hz and
+sampling rate $f_s = 1$ kHz, one cycle holds $N = f_s/f_0 = 20$ samples. The full-cycle
+algorithm takes a window of exactly $N$ samples, computes one phasor from it, then slides
+forward by one sample.
+
+For window $k$, which holds the samples numbered $n = k-1, \dots, k+N-2$, the cosine and sine
+coefficients of harmonic order $h$ are
+
+$$
+X_c(k) = \frac{2}{N}\sum_{n} x(n)\cos\!\left(\frac{2\pi h n}{N}\right),
+\qquad
+X_s(k) = \frac{2}{N}\sum_{n} x(n)\sin\!\left(\frac{2\pi h n}{N}\right)
+$$
+
+and the phasor is
+
+$$
+|X| = \sqrt{X_c^2 + X_s^2}, \qquad \varphi = \operatorname{atan2}(-X_s,\; X_c)
+$$
+
+With a cosine reference, $x(t) = V_m\cos(\omega_0 t + \varphi)$, these give $X_c = V_m\cos\varphi$
+and $X_s = -V_m\sin\varphi$. That is why the angle uses $-X_s$. Because the reference cosine and
+sine use the absolute sample number $n$, a steady signal produces the same angle from every
+window. The factor $2/N$ makes $|X|$ the peak value, so dividing by $\sqrt{2}$ gives rms.
+
+Two properties follow from the window being exactly one cycle long:
+
+- **Integer harmonics and DC are rejected completely in steady state.** Over one full
+  fundamental cycle the 3rd, 5th and 7th harmonics are orthogonal to the fundamental
+  cosine and sine, so they add nothing to $X_c$ or $X_s$. Setting $h = 3$, 5 or 7 picks
+  out that harmonic instead. Its frequency has to stay below the Nyquist limit
+  $f_s/2 = 500$ Hz, and the 7th (350 Hz) does.
+- **Every change takes one cycle to come through.** For 20 samples after an event, the
+  window holds samples from both before and after it. The estimate during that time is a
+  mixture of the two states.
+
+## Method as implemented
+
+`fourier.m` follows the procedure in the report:
+
+1. Set $f = 50$, $f_s = 1000$, $V_{rms} = 230$, $h = 1$. Compute $T_s$, $V_m = \sqrt{2}\,V_{rms}$
+   and $N = 20$.
+2. Build the time axis `t = (0:1000)*Ts`, which gives 1001 samples over 0 to 1 s.
+3. Build an amplitude multiplier `A`: 1, then 0.6 from 0.5 s, then 1.2 from 0.8 s. Build a
+   phase array `phi`: 30°, then 70° from 0.6 s.
+4. Generate the fundamental and the 3rd, 5th and 7th harmonics as cosines, add them, and
+   multiply by `A`.
+5. Loop over the 982 windows. For each one, take the 20 samples and their sample numbers,
+   compute `Xc` and `Xs`, then the peak, the rms (peak divided by √2) and
+   `atan2(-Xs, Xc)` in degrees.
+6. Time-stamp each estimate at the last sample of its window (`t(N:end)`). Plot the input,
+   the rms magnitude and the angle.
+
+To get the harmonic results, I ran the program again with `h` changed to 3, 5 and 7.
+
+There is a second, earlier script in the same folder, `Exp1_Fourier_Full_Cycle.m`. It
+estimates h = 1, 3, 5 and 7 in one pass and uses a sine reference, with `atan2(Xc, Xs)`
+for the angle. It defines the event times by sample index, prints the true and estimated
+values at a list of check times, and plots the actual values alongside the estimates. The
+report reproduces `fourier.m`, so I treat `fourier.m` as the submitted version.
+
+## Results
+
+All figures below come from the report.
+
+**Fundamental phasor**
+
+| Time (s) | Condition | Actual Vrms (V) | Est. peak (V) | Est. Vrms (V) | Actual angle (°) | Est. angle (°) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.30 | Normal | 230.00 | 325.27 | 230.00 | 30.00 | 30.00 |
+| 0.55 | Sag | 138.00 | 195.16 | 138.00 | 30.00 | 30.00 |
+| 0.61 | Phase shift (transient) | 138.00 | 173.33 | 122.56 | 70.00 | 54.15 |
+| 0.70 | Sag + phase shift | 138.00 | 195.16 | 138.00 | 70.00 | 70.00 |
+| 0.81 | Swell (transient) | 276.00 | 296.56 | 209.70 | 70.00 | 68.06 |
+| 0.85 | Swell | 276.00 | 390.32 | 276.00 | 70.00 | 70.00 |
+| 1.00 | Swell | 276.00 | 390.32 | 276.00 | 70.00 | 70.00 |
+
+**Harmonic content** (steady state, 0.1–0.5 s, found by changing `h`)
+
+| Order | Frequency (Hz) | Applied (% of fundamental) | Est. Vrms (V) | Est. (%) |
+| --- | --- | --- | --- | --- |
+| 1 | 50 | 100 | 230.00 | 100.0 |
+| 3 | 150 | 30 | 69.00 | 30.0 |
+| 5 | 250 | 20 | 46.00 | 20.0 |
+| 7 | 350 | 10 | 23.00 | 10.0 |
+
+**Observations recorded in the report:**
+
+- From 0 to 0.5 s the estimate is 230 V rms (325.27 V peak) at 30°, matching the actual
+  values exactly. This holds although the signal carries 37.4 % total harmonic distortion.
+  The true rms of the distorted waveform is 245.6 V, but the algorithm reports only the
+  50 Hz component.
+- The sag, the phase jump and the swell are all detected, at 138 V (60 %), 70° and 276 V
+  (120 %). Each takes one cycle (20 samples, 20 ms) to settle. For example, the sag at
+  0.5 s is fully reflected only at 0.52 s.
+- During the transitions the estimate does not ramp smoothly. During the sag the angle
+  oscillates between about 29° and 33.4°, and during the swell it overshoots to about
+  77.7°, although the actual angle does not change at either instant. A window containing
+  a discontinuity is no longer periodic, so the harmonics are not fully cancelled.
+- At the phase jump the actual magnitude does not change, yet the estimate dips for a few
+  milliseconds. The table catches it at 122.56 V at 0.61 s, and the report puts the bottom
+  of the dip at about 118 V. The window holds two fundamentals at different angles, and they
+  partly cancel.
+- With `h` set to 3, 5 and 7, the same program returns 69, 46 and 23 V rms, which is
+  30 %, 20 % and 10 % of the fundamental.
+
+<KeyIdea>
+  In steady state, a one-cycle window removes every integer harmonic exactly. The cost is
+  one full cycle, 20 ms at 50 Hz, before any change in the signal shows fully in the
+  estimate.
+</KeyIdea>
+
+## Explore it
+
+The same full-cycle estimator, next to the half-cycle version, on the same 230 V signal with
+the same harmonics. Sag it, jump its phase or add a decaying DC offset, which my experiment did
+not test. More on the [full explorer page](/interactive/fourier-phasor).
+
+<FourierPhasor />
+
+## The code
+
+This excerpt from `fourier.m` covers the signal and the estimator loop. The plotting
+commands are left out.
+
+```matlab
+t = (0:1000)*Ts;
+
+A = ones(1, length(t));
+A(t >= 0.5) = 0.6;  % 40% sag from 0.5 s
+A(t >= 0.8) = 1.2;  % 20% swell from 0.8 s
+
+% Phase angle in degrees
+phi = 30*ones(1, length(t));  % initial phase angle = 30 deg
+phi(t >= 0.6) = 30 + 40;  % 40 deg phase shift at 0.6 s
+phi = phi*pi/180;   % radian
+
+w = 2*pi*f;     % angular frequency (rad/s)
+
+V1 = Vm*cos(w*t + phi);
+V3 = 0.3*Vm*cos(3*w*t + phi);
+V5 = 0.2*Vm*cos(5*w*t + phi);
+V7 = 0.1*Vm*cos(7*w*t + phi);
+
+v = A.*(V1 + V3 + V5 + V7);
+
+% Fourier full cycle algorithm
+total_samples = length(v);
+total_windows = total_samples - N + 1;
+
+Vpeak = zeros(1, total_windows);
+Vmag = zeros(1, total_windows);
+ang = zeros(1, total_windows);
+
+for k = 1:total_windows
+
+    x = v(k : k+N-1);
+
+    n = (k-1) : (k+N-2);
+
+    % Fourier coefficients
+    Xc = (2/N)*sum(x.*cos(2*pi*h*n/N));
+    Xs = (2/N)*sum(x.*sin(2*pi*h*n/N));
+
+    % Magnitude
+    Vpeak(k) = sqrt(Xc^2 + Xs^2);
+    Vmag(k) = Vpeak(k)/sqrt(2);
+
+    % Phase angle
+    ang(k) = atan2(-Xs, Xc)*180/pi;
+
+end
+
+t_fourier = t(N:end);
+```
+
+## What's missing
+
+- **The date.** The "Date of experiment" and "Date of submission" fields on the report are
+  blank, so this page gives no performed-on date.
+- **The figures.** The report includes the three plots (input signal, estimated rms,
+  estimated angle), and they are saved as JPEGs in my experiment folder. They are not on
+  this page yet.
+- **Off-nominal frequency and DC offset were not simulated.** The report says the
+  algorithm assumes exactly 50 Hz and would show oscillating errors (spectral leakage) if
+  the frequency drifted. It also says, in the viva answers, that a decaying DC offset is
+  not rejected. Neither case appears in my files. Both are natural next tests. For the
+  first, generate the signal at, say, 49.5 Hz while the estimator keeps `N = 20`. For the
+  second, add a decaying exponential to `v`.
+
+## References
+
+<ResourceList
+  items={[
+    {
+      kind: 'book',
+      title: 'Computer Relaying for Power Systems',
+      by: 'Arun G. Phadke and James S. Thorp',
+      note: 'The standard treatment of Fourier (DFT) phasor estimation in numerical relays.',
+    },
+    {
+      kind: 'book',
+      title: 'Synchronized Phasor Measurements and Their Applications',
+      by: 'Arun G. Phadke and James S. Thorp',
+      note: 'Phasor estimation off nominal frequency: the leakage this experiment did not test.',
+    },
+    {
+      kind: 'standard',
+      title: 'IEC/IEEE 60255-118-1: Synchrophasor for power systems, Measurements (successor to IEEE C37.118.1)',
+      note: 'How phasor-estimation accuracy is specified, including under frequency deviation and step changes.',
+    },
+  ]}
+/>
