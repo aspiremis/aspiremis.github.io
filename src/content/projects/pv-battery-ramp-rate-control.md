@@ -15,8 +15,8 @@ interactive: ['ramp-rate']
 ---
 
 > **Status: complete (course seminar, presented 31 October 2026).** This page covers
-> the model I built and the results I presented. All PV data here are **synthetic**,
-> so nothing is validated against a real plant.
+> the model I built and the fixed-gain results I presented. All PV data here are
+> **synthetic**, so nothing is validated against a real plant.
 
 ## The paper and its question
 
@@ -83,15 +83,13 @@ My objectives were:
 1. Rebuild the paper's CRRC in MATLAB and check it against eq. (2) and my earlier
    prototype.
 2. Measure how $K/C_b$ affects ramp violations, throughput and SOC.
-3. Compare fixed gains with an SOC-deadband adaptive gain.
 
 The setup was a 100 MW PV plant on synthetic profiles and a 20 MWh, ±15 MW battery.
 Time steps were 5 s. The SOC target and starting value were 50 %, with limits of
 20–90 %, and charge and discharge efficiency was 0.95. I tested fixed gains of 0, 1
 and 3 h⁻¹. My model adds the power and SOC limits to the paper's controller, and it
 counts violations on the actual grid power after those limits. The gain study used a
-30-minute profile at 5 %/min. The adaptive study used a six-hour profile with twelve
-cloud dips, at 2, 5, 8 and 10 %/min.
+30-minute profile at 5 %/min.
 
 ### Model checks
 
@@ -124,36 +122,12 @@ Compared with $K = 0$, throughput rises by 11 % at $K/C_b = 1$ and by 29 % at
 $K/C_b = 3$. In return, the higher gains end closer to the 50 % target. This is the
 paper's trade-off on a much smaller scale.
 
-### Six-hour adaptive case
-
-The adaptive gain leaves the battery alone for very small SOC errors:
-
-- up to 0.25 percentage points: $K/C_b = 0$;
-- from 0.25 to 2 points: $K/C_b$ rises linearly from 0.25 to 1 h⁻¹;
-- above 2 points: $K/C_b = 1$ h⁻¹.
-
-These values are my own study settings, not the paper's. Similar SOC-deadband ideas
-already exist, so I did not present this as new.
-
-| Ramp limit | Controller | Violations | One-way throughput (MWh) | Final SOC (%) |
-|---|---|---|---|---|
-| 5 %/min | Fixed $K/C_b$ = 0 / 1 / 3 | 0 / 0 / 0 | 0.365 / 0.421 / 0.467 | 50.56 / 50.13 / 50.02 |
-| 5 %/min | Adaptive | 0 | 0.384 | 50.36 |
-| 2 %/min | Fixed $K/C_b$ = 0 / 1 / 3 | 0 / 0 / 0 | 5.273 / 5.659 / 6.168 | 43.00 / 49.54 / 50.38 |
-| 2 %/min | Adaptive | 0 | 5.650 | 49.34 |
-
-At 5 %/min the adaptive gain used 9 % less throughput than $K/C_b = 1$. At 2 %/min it
-used about the same. At 8 and 10 %/min the SOC error never left the deadband, so the
-adaptive controller behaved exactly like $K = 0$.
-
 **What I concluded in the seminar:**
 
 - The model matches eq. (2) and my prototype.
 - A higher gain brings the SOC closer to target at the cost of more throughput, which
   agrees with the paper.
 - 15 MW met the ramp limit in all my runs, where 10 MW did not.
-- The adaptive gain saved 9 % of throughput at 5 %/min and made little difference at
-  2 %/min.
 
 ## What I would do next
 
@@ -162,7 +136,7 @@ These come from the seminar's future-scope slide and are plans, not results:
 - Test on measured 5-second PV data and deeper cloud events.
 - Add the rainflow and Miner's-rule step to my own model, with a life curve that covers
   shallow cycles.
-- Tune the gain and the adaptive schedule with an optimiser such as PSO.
+- Tune the gain with an optimiser such as PSO.
 - Try forecast-based control that prepares the battery before a cloud arrives.
 
 ## Code
